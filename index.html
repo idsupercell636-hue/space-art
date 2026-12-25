@@ -1,1298 +1,1310 @@
 <!doctype html>
 <html lang="pt-BR">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="color-scheme" content="light dark" />
-<link rel="icon" href="data:," />
-<title>Editor de Pixel Art</title>
-<style>
-  /* ===== Tema: cores do editor nos modos claro e escuro ===== */
-  :root{
-    --fundo:#e8ecf4; --painel:#ffffff; --painel2:#f2f5fb; --texto:#17203a;
-    --texto-suave:#5a6580; --borda:#d3dae8;
-    --destaque:#ff5470; --destaque2:#ffb020; --azul:#3b6fe0;
-    --sombra:0 10px 30px rgba(23,32,58,.12);
-    --xadrez-a:#ffffff; --xadrez-b:#dde3ee; --grade:rgba(23,32,58,.16);
-  }
-  @media (prefers-color-scheme: dark){
-    :root{
-      --fundo:#10131d; --painel:#1a1f2e; --painel2:#222839; --texto:#eef1fa;
-      --texto-suave:#9aa5c0; --borda:#2e364e;
-      --destaque:#ff6b87; --destaque2:#ffc14d; --azul:#6f9bff;
-      --sombra:0 10px 30px rgba(0,0,0,.45);
-      --xadrez-a:#262c3f; --xadrez-b:#1c2130; --grade:rgba(238,241,250,.14);
-    }
-  }
-  *{box-sizing:border-box}
-  html{-webkit-text-size-adjust:100%}
-  body{
-    margin:0; background:var(--fundo); color:var(--texto);
-    font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
-    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
-  }
-  button,input,select{font:inherit;color:inherit}
-  button{cursor:pointer}
-  button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--azul);outline-offset:2px}
-
-  .app{max-width:1460px;margin:0 auto;padding:14px clamp(10px,2.5vw,28px) 34px}
-
-  /* ===== Barra superior: grade, zoom, desfazer, limpar ===== */
-  .barra{
-    display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;
-    background:var(--painel);border:1px solid var(--borda);border-radius:16px;
-    padding:10px 14px;box-shadow:var(--sombra);margin-bottom:14px;
-  }
-  .grupo{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .grupo .rotulo{font-size:.82rem;font-weight:700;color:var(--texto-suave);letter-spacing:.02em}
-  .separador{width:1px;align-self:stretch;background:var(--borda)}
-  select,input[type="text"]{
-    min-height:40px;border:1px solid var(--borda);border-radius:10px;
-    background:var(--painel2);padding:6px 10px;
-  }
-  input[type="range"]{min-height:40px;accent-color:var(--destaque);width:120px}
-  .btn{
-    min-height:40px;min-width:40px;border:1px solid var(--borda);border-radius:10px;
-    background:var(--painel2);padding:7px 13px;font-weight:600;font-size:.92rem;
-    display:inline-flex;align-items:center;gap:7px;justify-content:center;
-  }
-  .btn:hover{border-color:var(--azul)}
-  .btn:disabled{opacity:.38;cursor:default}
-  .btn.primario{background:var(--destaque);border-color:var(--destaque);color:#fff}
-  .btn[aria-pressed="true"]{background:var(--azul);border-color:var(--azul);color:#fff}
-  .btn svg{width:18px;height:18px;flex:none}
-
-  /* ===== Área principal: ferramentas | tela | cores ===== */
-  .principal{display:grid;grid-template-columns:118px minmax(0,1fr) 330px;gap:14px;align-items:start}
-  .principal>*,.embaixo>*{min-width:0}
-  .painel{background:var(--painel);border:1px solid var(--borda);border-radius:16px;box-shadow:var(--sombra);padding:14px;min-width:0}
-  .painel h2{font-size:.95rem;margin:0 0 10px}
-  .painel h2:not(:first-child){margin-top:20px}
-
-  /* Ferramentas */
-  .ferramentas{display:flex;flex-direction:column;gap:8px}
-  .ferramenta{
-    min-height:56px;border:1px solid var(--borda);border-radius:12px;background:var(--painel2);
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-    font-size:.74rem;font-weight:600;padding:6px 2px;
-  }
-  .ferramenta svg{width:22px;height:22px}
-  .ferramenta[aria-pressed="true"]{background:var(--destaque);border-color:var(--destaque);color:#fff}
-  .atalhos{font-size:.72rem;color:var(--texto-suave);line-height:1.55;margin-top:12px}
-  .atalhos kbd{background:var(--painel2);border:1px solid var(--borda);border-bottom-width:2px;border-radius:5px;padding:0 4px;font-family:inherit}
-
-  /* Tela de desenho */
-  .palco{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 14px}
-  .moldura{
-    line-height:0;width:100%;max-width:100%;min-width:0;
-    display:flex;justify-content:center;
-  }
-  canvas#tela{
-    width:640px;max-width:100%;height:auto;display:block;border-radius:8px;
-    box-shadow:0 4px 22px rgba(0,0,0,.28),0 0 0 1px var(--borda);
-    touch-action:none;cursor:crosshair;background:var(--xadrez-a);
-  }
-  .info-tela{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;font-size:.85rem;color:var(--texto-suave)}
-  .info-tela strong{color:var(--texto)}
-  .opcoes-desenho{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-
-  /* Cores */
-  .cor-atual{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-  .amostra-grande{
-    width:52px;height:52px;border-radius:12px;border:2px solid var(--borda);flex:none;
-    background:repeating-conic-gradient(var(--xadrez-b) 0% 25%,var(--xadrez-a) 0% 50%) 0 0/16px 16px;
-  }
-  .amostra-grande span{display:block;width:100%;height:100%;border-radius:10px}
-  .cor-atual .hex{font-weight:700;font-size:1.05rem;text-transform:uppercase}
-  .cor-atual .dica{font-size:.8rem;color:var(--texto-suave)}
-  .abas-paleta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-  .aba{
-    min-height:38px;border:1px solid var(--borda);border-radius:999px;background:var(--painel2);
-    padding:5px 12px;font-size:.84rem;font-weight:600;
-  }
-  .aba[aria-pressed="true"]{background:var(--texto);color:var(--painel);border-color:var(--texto)}
-  .paleta{display:grid;grid-template-columns:repeat(auto-fill,minmax(36px,1fr));gap:6px}
-  .cor{
-    aspect-ratio:1;min-height:36px;border-radius:9px;border:1px solid rgba(0,0,0,.18);padding:0;position:relative;
-  }
-  .cor[aria-pressed="true"]{box-shadow:0 0 0 2px var(--painel),0 0 0 5px var(--destaque)}
-  .linha-cor-livre{display:flex;gap:8px;align-items:stretch;margin-top:12px}
-  .linha-cor-livre input[type="color"]{
-    width:56px;min-height:44px;border:1px solid var(--borda);border-radius:10px;background:var(--painel2);padding:4px;cursor:pointer;
-  }
-  .linha-cor-livre input[type="text"]{flex:1;min-width:0;text-transform:uppercase}
-  .recentes{display:flex;flex-wrap:wrap;gap:6px}
-  .recentes .cor{width:36px;height:36px;flex:none}
-  .vazio{font-size:.85rem;color:var(--texto-suave);margin:0}
-
-  /* Exportar / importar */
-  .grade-opcoes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
-  .grade-opcoes label{font-size:.8rem;font-weight:700;color:var(--texto-suave);display:flex;flex-direction:column;gap:4px}
-  .grade-opcoes select{width:100%}
-  .botao-arquivo{position:relative;overflow:hidden}
-  .botao-arquivo input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer}
-  .acoes-coluna{display:flex;flex-direction:column;gap:8px}
-  .acoes-coluna .btn{width:100%}
-
-  /* ===== Parte de baixo: exemplos e desenhos salvos ===== */
-  .embaixo{display:grid;grid-template-columns:1fr 1.6fr;gap:14px;margin-top:14px;align-items:start}
-  .exemplos{display:flex;gap:10px;flex-wrap:wrap}
-  .exemplo{
-    border:1px solid var(--borda);background:var(--painel2);border-radius:14px;padding:10px;
-    display:flex;flex-direction:column;align-items:center;gap:7px;font-weight:600;font-size:.88rem;min-width:96px;
-  }
-  .exemplo canvas{width:72px;height:72px;image-rendering:pixelated;border-radius:6px}
-  .exemplo:hover{border-color:var(--destaque)}
-  .salvar-linha{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
-  .salvar-linha input{flex:1;min-width:160px}
-  .nota{font-size:.8rem;color:var(--texto-suave);margin:0 0 12px}
-  .lista-projetos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-  .projeto{border:1px solid var(--borda);border-radius:14px;padding:10px;background:var(--painel2);display:flex;flex-direction:column;gap:7px}
-  .projeto canvas{width:100%;aspect-ratio:1;image-rendering:pixelated;border-radius:8px;background:repeating-conic-gradient(var(--xadrez-b) 0% 25%,var(--xadrez-a) 0% 50%) 0 0/14px 14px}
-  .projeto .nome{font-weight:700;overflow-wrap:anywhere}
-  .projeto .meta{font-size:.76rem;color:var(--texto-suave)}
-  .projeto .acoes{display:flex;gap:6px}
-  .projeto .acoes .btn{flex:1;min-height:38px;padding:5px 8px;font-size:.84rem}
-
-  /* ===== Janela de confirmação e avisos ===== */
-  .fundo-modal{
-    position:fixed;inset:0;background:rgba(10,14,26,.55);display:none;
-    align-items:center;justify-content:center;padding:18px;z-index:50;
-  }
-  .fundo-modal.aberto{display:flex}
-  .modal{background:var(--painel);color:var(--texto);border-radius:18px;max-width:440px;width:100%;padding:22px;box-shadow:var(--sombra)}
-  .modal h2{margin:0 0 8px;font-size:1.15rem}
-  .modal p{margin:0 0 18px;color:var(--texto-suave);line-height:1.5}
-  .modal .botoes{display:flex;flex-direction:column;gap:8px}
-  .modal .botoes .btn{width:100%;min-height:46px}
-  .aviso{
-    position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
-    transform:translate(-50%,20px);background:var(--texto);color:var(--painel);
-    padding:11px 18px;border-radius:999px;font-weight:600;font-size:.92rem;
-    opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:60;max-width:92vw;text-align:center;
-  }
-  .aviso.mostrar{opacity:1;transform:translate(-50%,0)}
-  @media (prefers-reduced-motion:reduce){.aviso{transition:none}}
-
-  /* ===== Celular: tela primeiro, ferramentas em grade, cores embaixo ===== */
-  @media (max-width:1020px){
-    .principal{grid-template-columns:minmax(0,1fr)}
-    .palco{order:-1}
-    .ferramentas{flex-direction:row;flex-wrap:wrap}
-    .ferramenta{flex:1 1 21%;min-height:54px}
-    .atalhos{display:none}
-    .embaixo{grid-template-columns:minmax(0,1fr)}
-    .separador{display:none}
-    input[type="range"]{width:96px}
-  }
-</style>
-</head>
-<body>
-<div class="app">
-
-  <!-- Barra superior -->
-  <div class="barra">
-    <div class="grupo">
-      <label class="rotulo" for="tamanhoGrade">Grade</label>
-      <select id="tamanhoGrade" aria-label="Tamanho da grade">
-        <option value="6">6 × 6</option>
-        <option value="8">8 × 8</option>
-        <option value="9">9 × 9</option>
-        <option value="12">12 × 12</option>
-        <option value="16" selected>16 × 16</option>
-        <option value="24">24 × 24</option>
-        <option value="32">32 × 32</option>
-        <option value="48">48 × 48</option>
-      </select>
-    </div>
-    <div class="separador"></div>
-    <div class="grupo">
-      <span class="rotulo">Zoom</span>
-      <button class="btn" id="zoomMenos" aria-label="Diminuir zoom">−</button>
-      <input type="range" id="zoom" min="260" max="780" step="20" value="640" aria-label="Zoom da tela" />
-      <button class="btn" id="zoomMais" aria-label="Aumentar zoom">+</button>
-    </div>
-    <div class="separador"></div>
-    <div class="grupo">
-      <button class="btn" id="desfazer" title="Desfazer (Ctrl+Z)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
-        Desfazer
-      </button>
-      <button class="btn" id="refazer" title="Refazer (Ctrl+Y)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>
-        Refazer
-      </button>
-      <button class="btn" id="limpar" title="Apagar o desenho inteiro">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
-        Limpar
-      </button>
-    </div>
-  </div>
-
-  <div class="principal">
-    <!-- Ferramentas -->
-    <section class="painel" aria-label="Ferramentas">
-      <h2>Ferramentas</h2>
-      <div class="ferramentas" id="ferramentas">
-        <button class="ferramenta" data-ferramenta="lapis" aria-pressed="true" title="Lápis (B)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>Lápis
-        </button>
-        <button class="ferramenta" data-ferramenta="borracha" aria-pressed="false" title="Borracha (E)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>Borracha
-        </button>
-        <button class="ferramenta" data-ferramenta="balde" aria-pressed="false" title="Balde de tinta (G)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m11 3-8 8 8 8 8-8Z"/><path d="M5 21h14"/><path d="M19 15s2 2.2 2 3.6a2 2 0 1 1-4 0C17 17.2 19 15 19 15Z"/></svg>Balde
-        </button>
-        <button class="ferramenta" data-ferramenta="conta-gotas" aria-pressed="false" title="Conta-gotas: pegar cor do desenho (I)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 2 4 4"/><path d="m17 7 3-3"/><path d="M19 9 8.7 19.3a2.4 2.4 0 0 1-3.4 0l-.6-.6a2.4 2.4 0 0 1 0-3.4L15 5"/><path d="m9 11 4 4"/><path d="M5 19l-3 3"/></svg>Pegar cor
-        </button>
-        <button class="ferramenta" data-ferramenta="linha" aria-pressed="false" title="Linha (L)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 19 19 5"/><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="5" r="2.2"/></svg>Linha
-        </button>
-        <button class="ferramenta" data-ferramenta="retangulo" aria-pressed="false" title="Retângulo (R)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="1"/></svg>Retângulo
-        </button>
-        <button class="ferramenta" data-ferramenta="circulo" aria-pressed="false" title="Círculo / elipse (C)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>Círculo
-        </button>
-      </div>
-      <p class="atalhos">
-        Atalhos: <kbd>B</kbd> lápis · <kbd>E</kbd> borracha · <kbd>G</kbd> balde ·
-        <kbd>I</kbd> pegar cor · <kbd>L</kbd> linha · <kbd>R</kbd> retângulo ·
-        <kbd>C</kbd> círculo · <kbd>Ctrl+Z</kbd> desfazer.
-        Botão direito do mouse apaga.
-      </p>
-    </section>
-
-    <!-- Tela -->
-    <section class="painel palco" aria-label="Tela de desenho">
-      <div class="moldura"><canvas id="tela" width="768" height="768" aria-label="Grade de desenho. Toque ou clique para pintar os pixels."></canvas></div>
-      <div class="info-tela">
-        <span>Grade <strong id="infoGrade">16 × 16</strong></span>
-        <span>Pixels pintados <strong id="infoPixels">0</strong></span>
-        <span id="infoPosicao">Posição: —</span>
-      </div>
-      <div class="opcoes-desenho">
-        <button class="btn" id="mostrarGrade" aria-pressed="true" title="Mostrar ou esconder as linhas da grade">Grade visível</button>
-        <button class="btn" id="espelhoH" aria-pressed="false" title="Espelhar o desenho da esquerda para a direita">Espelho ↔</button>
-        <button class="btn" id="espelhoV" aria-pressed="false" title="Espelhar o desenho de cima para baixo">Espelho ↕</button>
-        <button class="btn" id="formaCheia" aria-pressed="false" title="Retângulo e círculo preenchidos ou só o contorno">Forma preenchida</button>
-      </div>
-    </section>
-
-    <!-- Cores e exportação -->
-    <section class="painel" aria-label="Cores e exportação">
-      <h2>Cor</h2>
-      <div class="cor-atual">
-        <div class="amostra-grande"><span id="amostraAtual"></span></div>
-        <div>
-          <div class="hex" id="hexAtual">#FF5470</div>
-          <div class="dica">cor do lápis, balde e formas</div>
-        </div>
-      </div>
-      <div class="abas-paleta" id="abasPaleta" role="group" aria-label="Paletas prontas"></div>
-      <div class="paleta" id="paleta" aria-label="Cores da paleta"></div>
-
-      <div class="linha-cor-livre">
-        <input type="color" id="corLivre" value="#ff5470" aria-label="Escolher qualquer cor" />
-        <input type="text" id="corHex" value="#FF5470" maxlength="7" spellcheck="false" aria-label="Código da cor em hexadecimal" />
-        <button class="btn" id="usarHex">Usar</button>
-      </div>
-
-      <h2>Cores recentes</h2>
-      <div class="recentes" id="recentes"><p class="vazio">As cores que você usar aparecem aqui.</p></div>
-
-      <h2>Baixar desenho (PNG)</h2>
-      <div class="grade-opcoes">
-        <label>Tamanho
-          <select id="escalaPng">
-            <option value="1">1× (original)</option>
-            <option value="8">8×</option>
-            <option value="16" selected>16×</option>
-            <option value="32">32×</option>
-          </select>
-        </label>
-        <label>Fundo
-          <select id="fundoPng">
-            <option value="transparente" selected>Transparente</option>
-            <option value="branco">Branco</option>
-          </select>
-        </label>
-      </div>
-      <div class="acoes-coluna">
-        <button class="btn primario" id="baixarPng">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg>
-          <span id="textoBaixar">Baixar PNG</span>
-        </button>
-        <label class="btn botao-arquivo">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>
-          Importar imagem e virar pixel art
-          <input type="file" id="importarImagem" accept="image/*" />
-        </label>
-        <button class="btn" id="baixarProjeto">Baixar projeto (.json)</button>
-        <label class="btn botao-arquivo">
-          Abrir projeto (.json)
-          <input type="file" id="abrirProjeto" accept="application/json,.json" />
-        </label>
-      </div>
-    </section>
-  </div>
-
-  <!-- Exemplos e desenhos salvos -->
-  <div class="embaixo">
-    <section class="painel" aria-label="Exemplos prontos">
-      <h2>Exemplos prontos</h2>
-      <p class="nota">Abre na grade 16 × 16. Dá pra editar por cima do seu jeito.</p>
-      <div class="exemplos" id="exemplos"></div>
-    </section>
-
-    <section class="painel" aria-label="Meus desenhos">
-      <h2>Meus desenhos</h2>
-      <div class="salvar-linha">
-        <input type="text" id="nomeDesenho" value="meu-desenho" maxlength="60" aria-label="Nome do desenho" />
-        <button class="btn primario" id="salvarDesenho">Salvar desenho</button>
-      </div>
-      <p class="nota">Salva neste navegador, neste aparelho. Pra levar pra outro lugar, baixe o PNG ou o projeto (.json).</p>
-      <div class="lista-projetos" id="listaProjetos"></div>
-    </section>
-  </div>
-</div>
-
-<!-- Janela de confirmação (no lugar do confirm do navegador) -->
-<div class="fundo-modal" id="fundoModal" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
-  <div class="modal">
-    <h2 id="modalTitulo"></h2>
-    <p id="modalTexto"></p>
-    <div class="botoes" id="modalBotoes"></div>
-  </div>
-</div>
-<div class="aviso" id="aviso" role="status"></div>
-
-<script>
-"use strict";
-/* ============================================================
-   Editor de Pixel Art — tudo em um arquivo só, sem internet.
-   O desenho é uma lista de pixels: cada posição guarda uma cor
-   em hexadecimal ("#ff5470") ou null (transparente).
-   ============================================================ */
-
-// ---------- Estado do editor ----------
-var estado = {
-  tamanho: 16,               // grade atual (16 = 16x16)
-  pixels: [],                // cores dos pixels, linha por linha
-  cor: "#ff5470",            // cor escolhida
-  ferramenta: "lapis",
-  mostrarGrade: true,
-  espelhoH: false,           // espelha esquerda <-> direita
-  espelhoV: false,           // espelha cima <-> baixo
-  formaCheia: false,         // retângulo/círculo preenchidos
-  paletaAtual: "classica",
-  recentes: []
-};
-var historico = [];          // pilha de "desfazer"
-var futuro = [];             // pilha de "refazer"
-var previa = null;           // pixels temporários da forma sendo arrastada
-
-function gradeVazia(tamanho) {
-  var lista = [];
-  for (var i = 0; i < tamanho * tamanho; i++) lista.push(null);
-  return lista;
-}
-estado.pixels = gradeVazia(estado.tamanho);
-
-function indice(x, y) { return y * estado.tamanho + x; }
-function dentro(x, y) { return x >= 0 && y >= 0 && x < estado.tamanho && y < estado.tamanho; }
-function desenhoVazio() { return estado.pixels.every(function (p) { return p === null; }); }
-
-// ---------- Atalhos para os elementos da página ----------
-function el(id) { return document.getElementById(id); }
-var tela = el("tela");
-var ctx = tela.getContext("2d");
-
-// ---------- Aviso rápido na parte de baixo ----------
-var avisoTimer = null;
-function avisar(texto) {
-  var caixa = el("aviso");
-  caixa.textContent = texto;
-  caixa.classList.add("mostrar");
-  clearTimeout(avisoTimer);
-  avisoTimer = setTimeout(function () { caixa.classList.remove("mostrar"); }, 2600);
-}
-
-// ---------- Janela de confirmação própria ----------
-// botoes: lista de {texto, valor, primario}. Devolve uma Promise com o valor escolhido.
-function perguntar(titulo, texto, botoes) {
-  return new Promise(function (resolver) {
-    el("modalTitulo").textContent = titulo;
-    el("modalTexto").textContent = texto;
-    var caixa = el("modalBotoes");
-    caixa.innerHTML = "";
-    botoes.forEach(function (b) {
-      var botao = document.createElement("button");
-      botao.className = "btn" + (b.primario ? " primario" : "");
-      botao.textContent = b.texto;
-      botao.addEventListener("click", function () {
-        el("fundoModal").classList.remove("aberto");
-        resolver(b.valor);
-      });
-      caixa.appendChild(botao);
-    });
-    el("fundoModal").classList.add("aberto");
-    var primeiro = caixa.querySelector("button");
-    if (primeiro) primeiro.focus();
-  });
-}
-
-// ---------- Paletas de cores ----------
-// Converte HSL para hexadecimal, pra gerar paletas grandes por código.
-function hslParaHex(h, s, l) {
-  s /= 100; l /= 100;
-  var k = function (n) { return (n + h / 30) % 12; };
-  var a = s * Math.min(l, 1 - l);
-  var f = function (n) {
-    var cor = l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-    return Math.round(255 * cor).toString(16).padStart(2, "0");
-  };
-  return "#" + f(0) + f(8) + f(4);
-}
-function gerarPaleta(saturacao, claridades) {
-  var cores = [];
-  claridades.forEach(function (l) {
-    for (var h = 0; h < 360; h += 24) cores.push(hslParaHex(h, saturacao, l));
-  });
-  return cores;
-}
-var PALETAS = {
-  "classica": {
-    nome: "Clássica",
-    cores: ["#000000", "#3a3a3a", "#6b6b6b", "#9c9c9c", "#c9c9c9", "#ffffff",
-            "#5b3a1e", "#8a5a2b", "#c98a4b", "#e8b877", "#f7dcb0", "#fff3d6"]
-      .concat(gerarPaleta(85, [32, 50, 68]))
-  },
-  "pastel": {
-    nome: "Pastel",
-    cores: ["#ffffff", "#f6e8ea", "#e8e3f5", "#dfeef5", "#e2f2e4"]
-      .concat(gerarPaleta(70, [82, 72]))
-  },
-  "neon": {
-    nome: "Neon",
-    cores: ["#0d0221", "#261447", "#451e6e", "#ff2a6d", "#ff71ce", "#ff9e00",
-            "#ffe600", "#b6ff00", "#05ffa1", "#00e5ff", "#2979ff", "#7c4dff",
-            "#ea00ff", "#ffffff"]
-      .concat(gerarPaleta(100, [60]))
-  },
-  "pele": {
-    nome: "Tons de pele",
-    cores: ["#ffe0bd", "#ffdfc4", "#f1c27d", "#e0ac69", "#c68642", "#a0662c",
-            "#8d5524", "#6f4420", "#54331a", "#3b2412",
-            "#1a1a1a", "#3b2a1a", "#6e4a2f", "#a9744f", "#d9b380", "#f2e3c6",
-            "#e8e8e8", "#b8b8b8", "#ff8fa3", "#e56b6f", "#b56576", "#355070"]
-  },
-  "gameboy": {
-    nome: "Game Boy",
-    cores: ["#0f380f", "#306230", "#8bac0f", "#9bbc0f",
-            "#071f07", "#1e4d1e", "#5a7d0a", "#c4d86b"]
-  },
-  "oceano": {
-    nome: "Oceano",
-    cores: ["#03045e", "#023e8a", "#0077b6", "#0096c7", "#00b4d8", "#48cae4",
-            "#90e0ef", "#ade8f4", "#caf0f8", "#ffffff", "#ffd60a", "#ff8500",
-            "#ef476f", "#06d6a0", "#073b4c", "#118ab2"]
-  }
-};
-
-// ---------- Desenhar a tela ----------
-function coresXadrez() {
-  var escuro = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  return escuro ? ["#262c3f", "#1c2130"] : ["#ffffff", "#dde3ee"];
-}
-// Pinta um desenho qualquer num canvas (serve pra tela, miniaturas e PNG).
-function pintarCanvas(canvas, tamanho, pixels, opcoes) {
-  opcoes = opcoes || {};
-  var c = canvas.getContext("2d");
-  var lado = canvas.width / tamanho;
-  c.clearRect(0, 0, canvas.width, canvas.height);
-  if (opcoes.fundoBranco) { c.fillStyle = "#ffffff"; c.fillRect(0, 0, canvas.width, canvas.height); }
-  if (opcoes.xadrez) {
-    var cores = coresXadrez();
-    for (var y = 0; y < tamanho; y++) for (var x = 0; x < tamanho; x++) {
-      c.fillStyle = cores[(x + y) % 2];
-      c.fillRect(x * lado, y * lado, Math.ceil(lado), Math.ceil(lado));
-    }
-  }
-  for (var i = 0; i < pixels.length; i++) {
-    if (!pixels[i]) continue;
-    c.fillStyle = pixels[i];
-    c.fillRect((i % tamanho) * lado, Math.floor(i / tamanho) * lado, Math.ceil(lado), Math.ceil(lado));
-  }
-}
-function desenharTela() {
-  // Resolução interna fixa de ~768px: pixel nítido em qualquer grade.
-  var celula = Math.max(8, Math.floor(768 / estado.tamanho));
-  var ladoTotal = celula * estado.tamanho;
-  if (tela.width !== ladoTotal) { tela.width = ladoTotal; tela.height = ladoTotal; }
-  pintarCanvas(tela, estado.tamanho, estado.pixels, { xadrez: true });
-  // Prévia da forma (linha/retângulo/círculo) enquanto arrasta.
-  if (previa) {
-    ctx.save();
-    ctx.globalAlpha = 0.8;
-    previa.forEach(function (p) {
-      ctx.fillStyle = p.cor || coresXadrez()[1];
-      ctx.fillRect(p.x * celula, p.y * celula, celula, celula);
-    });
-    ctx.restore();
-  }
-  if (estado.mostrarGrade && celula >= 10) {
-    ctx.strokeStyle = window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "rgba(238,241,250,.15)" : "rgba(23,32,58,.16)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (var i = 1; i < estado.tamanho; i++) {
-      ctx.moveTo(i * celula + 0.5, 0); ctx.lineTo(i * celula + 0.5, ladoTotal);
-      ctx.moveTo(0, i * celula + 0.5); ctx.lineTo(ladoTotal, i * celula + 0.5);
-    }
-    ctx.stroke();
-  }
-  atualizarInfo();
-}
-function atualizarInfo() {
-  el("infoGrade").textContent = estado.tamanho + " × " + estado.tamanho;
-  var pintados = estado.pixels.filter(function (p) { return p !== null; }).length;
-  el("infoPixels").textContent = pintados;
-  var escala = parseInt(el("escalaPng").value, 10);
-  el("textoBaixar").textContent =
-    "Baixar PNG (" + estado.tamanho * escala + " × " + estado.tamanho * escala + " px)";
-  el("desfazer").disabled = historico.length === 0;
-  el("refazer").disabled = futuro.length === 0;
-}
-
-// ---------- Histórico (desfazer / refazer) ----------
-function fotoAtual() {
-  return { tamanho: estado.tamanho, pixels: estado.pixels.slice() };
-}
-function guardarHistorico() {
-  historico.push(fotoAtual());
-  if (historico.length > 90) historico.shift();
-  futuro = [];
-}
-function aplicarFoto(foto) {
-  estado.tamanho = foto.tamanho;
-  estado.pixels = foto.pixels.slice();
-  el("tamanhoGrade").value = String(foto.tamanho);
-  previa = null;
-  desenharTela();
-  salvarRascunho();
-}
-function desfazer() {
-  if (!historico.length) return;
-  futuro.push(fotoAtual());
-  aplicarFoto(historico.pop());
-}
-function refazer() {
-  if (!futuro.length) return;
-  historico.push(fotoAtual());
-  aplicarFoto(futuro.pop());
-}
-
-// ---------- Pintar pixels (com espelhos) ----------
-// Devolve todas as posições espelhadas de um ponto.
-function posicoesEspelhadas(x, y) {
-  var pontos = [[x, y]];
-  var max = estado.tamanho - 1;
-  if (estado.espelhoH) pontos.push([max - x, y]);
-  if (estado.espelhoV) pontos.push([x, max - y]);
-  if (estado.espelhoH && estado.espelhoV) pontos.push([max - x, max - y]);
-  return pontos;
-}
-function pintarPonto(x, y, cor) {
-  posicoesEspelhadas(x, y).forEach(function (p) {
-    if (dentro(p[0], p[1])) estado.pixels[indice(p[0], p[1])] = cor;
-  });
-}
-// Linha entre dois pontos (algoritmo de Bresenham): evita buracos ao arrastar rápido.
-function pontosDaLinha(x0, y0, x1, y1) {
-  var pontos = [];
-  var dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
-  var sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
-  var erro = dx + dy;
-  while (true) {
-    pontos.push([x0, y0]);
-    if (x0 === x1 && y0 === y1) break;
-    var e2 = 2 * erro;
-    if (e2 >= dy) { erro += dy; x0 += sx; }
-    if (e2 <= dx) { erro += dx; y0 += sy; }
-  }
-  return pontos;
-}
-// Balde de tinta: preenche a área ligada de mesma cor (busca em largura).
-function preencherArea(x, y, corNova) {
-  posicoesEspelhadas(x, y).forEach(function (inicio) {
-    var alvo = estado.pixels[indice(inicio[0], inicio[1])];
-    if (alvo === corNova) return;
-    var fila = [inicio];
-    var vistos = {};
-    while (fila.length) {
-      var atual = fila.pop();
-      var chave = atual[0] + "," + atual[1];
-      if (vistos[chave] || !dentro(atual[0], atual[1])) continue;
-      if (estado.pixels[indice(atual[0], atual[1])] !== alvo) continue;
-      vistos[chave] = true;
-      estado.pixels[indice(atual[0], atual[1])] = corNova;
-      fila.push([atual[0] + 1, atual[1]], [atual[0] - 1, atual[1]],
-                [atual[0], atual[1] + 1], [atual[0], atual[1] - 1]);
-    }
-  });
-}
-// Pontos de uma forma entre o começo e o fim do arrasto.
-function pontosDaForma(ferramenta, x0, y0, x1, y1) {
-  var pontos = [];
-  if (ferramenta === "linha") return pontosDaLinha(x0, y0, x1, y1);
-  var minX = Math.min(x0, x1), maxX = Math.max(x0, x1);
-  var minY = Math.min(y0, y1), maxY = Math.max(y0, y1);
-  if (ferramenta === "retangulo") {
-    for (var y = minY; y <= maxY; y++) for (var x = minX; x <= maxX; x++) {
-      if (estado.formaCheia || x === minX || x === maxX || y === minY || y === maxY) pontos.push([x, y]);
-    }
-    return pontos;
-  }
-  // Círculo/elipse: testa cada pixel da caixa com a equação da elipse.
-  var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
-  var rx = Math.max(0.5, (maxX - minX) / 2), ry = Math.max(0.5, (maxY - minY) / 2);
-  for (var yy = minY; yy <= maxY; yy++) for (var xx = minX; xx <= maxX; xx++) {
-    var valor = Math.pow((xx - cx) / (rx + 0.5), 2) + Math.pow((yy - cy) / (ry + 0.5), 2);
-    if (estado.formaCheia ? valor <= 1 : (valor <= 1 && valor >= 0.55)) pontos.push([xx, yy]);
-  }
-  return pontos;
-}
-
-// ---------- Toque e mouse na tela ----------
-var arrastando = false;
-var inicioArrasto = null;   // onde a forma começou
-var ultimoPonto = null;     // último pixel do lápis/borracha
-var apagandoComDireito = false;
-
-function celulaDoEvento(evento) {
-  var caixa = tela.getBoundingClientRect();
-  var x = Math.floor((evento.clientX - caixa.left) / caixa.width * estado.tamanho);
-  var y = Math.floor((evento.clientY - caixa.top) / caixa.height * estado.tamanho);
-  return { x: Math.max(0, Math.min(estado.tamanho - 1, x)),
-           y: Math.max(0, Math.min(estado.tamanho - 1, y)) };
-}
-function corDaFerramenta() {
-  return (estado.ferramenta === "borracha" || apagandoComDireito) ? null : estado.cor;
-}
-function registrarCorRecente(cor) {
-  if (!cor) return;
-  estado.recentes = [cor].concat(estado.recentes.filter(function (c) { return c !== cor; })).slice(0, 14);
-  desenharRecentes();
-}
-
-tela.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-tela.addEventListener("pointerdown", function (evento) {
-  evento.preventDefault();
-  tela.setPointerCapture(evento.pointerId);
-  var ponto = celulaDoEvento(evento);
-  apagandoComDireito = evento.button === 2;
-
-  if (estado.ferramenta === "conta-gotas" && !apagandoComDireito) {
-    var corPegada = estado.pixels[indice(ponto.x, ponto.y)];
-    if (corPegada) { escolherCor(corPegada); avisar("Cor pegada: " + corPegada.toUpperCase()); }
-    else avisar("Esse pixel está transparente.");
-    return;
-  }
-  guardarHistorico();
-  arrastando = true;
-  inicioArrasto = ponto;
-  ultimoPonto = ponto;
-
-  if (estado.ferramenta === "balde" && !apagandoComDireito) {
-    preencherArea(ponto.x, ponto.y, estado.cor);
-    registrarCorRecente(estado.cor);
-    arrastando = false;
-    desenharTela(); salvarRascunho();
-  } else if (estado.ferramenta === "lapis" || estado.ferramenta === "borracha" || apagandoComDireito) {
-    pintarPonto(ponto.x, ponto.y, corDaFerramenta());
-    registrarCorRecente(corDaFerramenta());
-    desenharTela();
-  } else {
-    atualizarPrevia(ponto); // linha, retângulo ou círculo
-  }
-});
-function atualizarPrevia(ponto) {
-  var cor = corDaFerramenta();
-  previa = [];
-  pontosDaForma(estado.ferramenta, inicioArrasto.x, inicioArrasto.y, ponto.x, ponto.y)
-    .forEach(function (p) {
-      posicoesEspelhadas(p[0], p[1]).forEach(function (e) {
-        previa.push({ x: e[0], y: e[1], cor: cor });
-      });
-    });
-  desenharTela();
-}
-tela.addEventListener("pointermove", function (evento) {
-  var ponto = celulaDoEvento(evento);
-  el("infoPosicao").textContent = "Posição: coluna " + (ponto.x + 1) + ", linha " + (ponto.y + 1);
-  if (!arrastando) return;
-  if (estado.ferramenta === "lapis" || estado.ferramenta === "borracha" || apagandoComDireito) {
-    // Liga o ponto anterior ao atual pra não deixar buraco.
-    pontosDaLinha(ultimoPonto.x, ultimoPonto.y, ponto.x, ponto.y).forEach(function (p) {
-      pintarPonto(p[0], p[1], corDaFerramenta());
-    });
-    ultimoPonto = ponto;
-    desenharTela();
-  } else if (inicioArrasto) {
-    atualizarPrevia(ponto);
-  }
-});
-function terminarArrasto(evento) {
-  if (!arrastando) return;
-  arrastando = false;
-  if (previa) { // confirma a forma na grade de verdade
-    previa.forEach(function (p) { estado.pixels[indice(p.x, p.y)] = p.cor; });
-    registrarCorRecente(corDaFerramenta());
-    previa = null;
-  }
-  inicioArrasto = null;
-  apagandoComDireito = false;
-  desenharTela();
-  salvarRascunho();
-}
-tela.addEventListener("pointerup", terminarArrasto);
-tela.addEventListener("pointercancel", terminarArrasto);
-tela.addEventListener("pointerleave", function () {
-  el("infoPosicao").textContent = "Posição: —";
-});
-
-// ---------- Ferramentas e botões liga/desliga ----------
-function escolherFerramenta(nome) {
-  estado.ferramenta = nome;
-  document.querySelectorAll(".ferramenta").forEach(function (b) {
-    b.setAttribute("aria-pressed", b.dataset.ferramenta === nome ? "true" : "false");
-  });
-}
-document.querySelectorAll(".ferramenta").forEach(function (botao) {
-  botao.addEventListener("click", function () { escolherFerramenta(botao.dataset.ferramenta); });
-});
-function ligarDesligar(id, chave, aoMudar) {
-  el(id).addEventListener("click", function () {
-    estado[chave] = !estado[chave];
-    el(id).setAttribute("aria-pressed", estado[chave] ? "true" : "false");
-    if (aoMudar) aoMudar();
-  });
-}
-ligarDesligar("mostrarGrade", "mostrarGrade", desenharTela);
-ligarDesligar("espelhoH", "espelhoH");
-ligarDesligar("espelhoV", "espelhoV");
-ligarDesligar("formaCheia", "formaCheia");
-
-el("desfazer").addEventListener("click", desfazer);
-el("refazer").addEventListener("click", refazer);
-el("limpar").addEventListener("click", function () {
-  if (desenhoVazio()) { avisar("A grade já está vazia."); return; }
-  perguntar("Limpar o desenho?", "Todos os pixels serão apagados. Dá pra desfazer depois com o botão Desfazer.", [
-    { texto: "Limpar tudo", valor: "limpar", primario: true },
-    { texto: "Cancelar", valor: "cancelar" }
-  ]).then(function (escolha) {
-    if (escolha !== "limpar") return;
-    guardarHistorico();
-    estado.pixels = gradeVazia(estado.tamanho);
-    desenharTela(); salvarRascunho();
-    avisar("Desenho apagado.");
-  });
-});
-
-// Zoom: muda a largura da tela (nunca passa da largura disponível).
-function aplicarZoom(valor) {
-  valor = Math.max(260, Math.min(780, valor));
-  el("zoom").value = valor;
-  tela.style.width = valor + "px";
-}
-el("zoom").addEventListener("input", function () { aplicarZoom(parseInt(this.value, 10)); });
-el("zoomMenos").addEventListener("click", function () { aplicarZoom(parseInt(el("zoom").value, 10) - 60); });
-el("zoomMais").addEventListener("click", function () { aplicarZoom(parseInt(el("zoom").value, 10) + 60); });
-
-// ---------- Trocar o tamanho da grade ----------
-el("tamanhoGrade").addEventListener("change", function () {
-  var novo = parseInt(this.value, 10);
-  var antigo = estado.tamanho;
-  if (novo === antigo) return;
-  if (desenhoVazio()) { trocarGrade(novo, "zero"); return; }
-  perguntar(
-    "Trocar para " + novo + " × " + novo + "?",
-    "Você já tem um desenho na grade " + antigo + " × " + antigo + ". Como quer levar ele pra grade nova?",
-    [
-      { texto: "Adaptar o desenho ao novo tamanho", valor: "adaptar", primario: true },
-      { texto: "Manter no canto (corta ou sobra espaço)", valor: "canto" },
-      { texto: "Começar do zero (apaga o desenho)", valor: "zero" },
-      { texto: "Cancelar", valor: "cancelar" }
-    ]
-  ).then(function (escolha) {
-    if (escolha === "cancelar") { el("tamanhoGrade").value = String(antigo); return; }
-    trocarGrade(novo, escolha);
-  });
-});
-function trocarGrade(novo, modo) {
-  guardarHistorico();
-  var antigos = estado.pixels, velho = estado.tamanho;
-  var novos = gradeVazia(novo);
-  if (modo === "adaptar") {
-    // Cada pixel novo pega a cor do pixel mais perto no desenho antigo.
-    for (var y = 0; y < novo; y++) for (var x = 0; x < novo; x++) {
-      var ox = Math.floor(x * velho / novo), oy = Math.floor(y * velho / novo);
-      novos[y * novo + x] = antigos[oy * velho + ox];
-    }
-  } else if (modo === "canto") {
-    var limite = Math.min(novo, velho);
-    for (var yy = 0; yy < limite; yy++) for (var xx = 0; xx < limite; xx++) {
-      novos[yy * novo + xx] = antigos[yy * velho + xx];
-    }
-  }
-  estado.tamanho = novo;
-  estado.pixels = novos;
-  el("tamanhoGrade").value = String(novo);
-  desenharTela(); salvarRascunho();
-  avisar("Grade " + novo + " × " + novo + " pronta.");
-}
-
-// ---------- Cores: paleta, cor livre e recentes ----------
-function escolherCor(cor) {
-  estado.cor = cor.toLowerCase();
-  el("amostraAtual").style.background = estado.cor;
-  el("hexAtual").textContent = estado.cor.toUpperCase();
-  el("corLivre").value = estado.cor;
-  el("corHex").value = estado.cor.toUpperCase();
-  document.querySelectorAll("#paleta .cor, #recentes .cor").forEach(function (b) {
-    b.setAttribute("aria-pressed", b.dataset.cor === estado.cor ? "true" : "false");
-  });
-  if (estado.ferramenta === "borracha" || estado.ferramenta === "conta-gotas") escolherFerramenta("lapis");
-}
-function botaoDeCor(cor) {
-  var botao = document.createElement("button");
-  botao.className = "cor";
-  botao.style.background = cor;
-  botao.dataset.cor = cor;
-  botao.title = cor.toUpperCase();
-  botao.setAttribute("aria-label", "Cor " + cor.toUpperCase());
-  botao.setAttribute("aria-pressed", cor === estado.cor ? "true" : "false");
-  botao.addEventListener("click", function () { escolherCor(cor); });
-  return botao;
-}
-function desenharPaleta() {
-  var caixa = el("paleta");
-  caixa.innerHTML = "";
-  PALETAS[estado.paletaAtual].cores.forEach(function (cor) { caixa.appendChild(botaoDeCor(cor)); });
-}
-function desenharAbasPaleta() {
-  var caixa = el("abasPaleta");
-  caixa.innerHTML = "";
-  Object.keys(PALETAS).forEach(function (chave) {
-    var aba = document.createElement("button");
-    aba.className = "aba";
-    aba.textContent = PALETAS[chave].nome;
-    aba.setAttribute("aria-pressed", chave === estado.paletaAtual ? "true" : "false");
-    aba.addEventListener("click", function () {
-      estado.paletaAtual = chave;
-      desenharAbasPaleta();
-      desenharPaleta();
-    });
-    caixa.appendChild(aba);
-  });
-}
-function desenharRecentes() {
-  var caixa = el("recentes");
-  caixa.innerHTML = "";
-  if (!estado.recentes.length) {
-    caixa.innerHTML = '<p class="vazio">As cores que você usar aparecem aqui.</p>';
-    return;
-  }
-  estado.recentes.forEach(function (cor) { caixa.appendChild(botaoDeCor(cor)); });
-}
-el("corLivre").addEventListener("input", function () { escolherCor(this.value); });
-el("usarHex").addEventListener("click", function () {
-  var texto = el("corHex").value.trim();
-  if (texto[0] !== "#") texto = "#" + texto;
-  if (/^#[0-9a-fA-F]{6}$/.test(texto)) escolherCor(texto);
-  else if (/^#[0-9a-fA-F]{3}$/.test(texto)) {
-    escolherCor("#" + texto[1] + texto[1] + texto[2] + texto[2] + texto[3] + texto[3]);
-  } else avisar("Código inválido. Exemplo: #FF5470");
-});
-el("corHex").addEventListener("keydown", function (e) {
-  if (e.key === "Enter") el("usarHex").click();
-});
-
-// ---------- Exemplos desenhados por código ----------
-function novoDesenho(tamanho) {
-  return { tamanho: tamanho, pixels: gradeVazia(tamanho) };
-}
-function px(desenho, x, y, cor) {
-  if (x >= 0 && y >= 0 && x < desenho.tamanho && y < desenho.tamanho) {
-    desenho.pixels[y * desenho.tamanho + x] = cor;
-  }
-}
-function retanguloEx(desenho, x0, y0, x1, y1, cor) {
-  for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) px(desenho, x, y, cor);
-}
-function exemploCoracao() {
-  var d = novoDesenho(16);
-  // Mapa do coração: K = contorno, R = vermelho, W = brilho, . = vazio.
-  var mapa = [
-    "................",
-    "..KKKK....KKKK..",
-    ".KRRRRK..KRRRRK.",
-    ".KWWRRRRRRRRRRK.",
-    ".KWRRRRRRRRRRRK.",
-    ".KRRRRRRRRRRRRK.",
-    "..KRRRRRRRRRRK..",
-    "..KRRRRRRRRRRK..",
-    "...KRRRRRRRRK...",
-    "....KRRRRRRK....",
-    ".....KRRRRK.....",
-    "......KRRK......",
-    ".......KK.......",
-    "................",
-    "................",
-    "................"
-  ];
-  var cores = { K: "#a4133c", R: "#ff5470", W: "#ffd6dd" };
-  mapa.forEach(function (linha, y) {
-    for (var x = 0; x < linha.length; x++) {
-      if (cores[linha[x]]) px(d, x, y, cores[linha[x]]);
-    }
-  });
-  return d;
-}
-function exemploEspada() {
-  var d = novoDesenho(16);
-  var i;
-  // Lâmina diagonal, do canto de cima até o meio.
-  for (i = 0; i <= 8; i++) {
-    px(d, 14 - i, 1 + i, "#dfe7f5");
-    px(d, 13 - i, 1 + i, "#aebbd6");
-    px(d, 14 - i, 2 + i, "#f4f8ff");
-  }
-  px(d, 15, 0, "#f4f8ff"); px(d, 14, 0, "#dfe7f5"); px(d, 15, 1, "#dfe7f5"); // ponta
-  // Guarda dourada (a parte que protege a mão).
-  pontosDaLinha(3, 8, 8, 13).forEach(function (p) { px(d, p[0], p[1], "#ffb020"); });
-  pontosDaLinha(4, 8, 8, 12).forEach(function (p) { px(d, p[0], p[1], "#e08a00"); });
-  // Cabo marrom e pomo (bolinha do fim).
-  pontosDaLinha(5, 11, 2, 14).forEach(function (p) { px(d, p[0], p[1], "#7a4a21"); });
-  pontosDaLinha(6, 11, 3, 14).forEach(function (p) { px(d, p[0], p[1], "#5b3a1e"); });
-  px(d, 1, 14, "#ffb020"); px(d, 2, 15, "#ffb020"); px(d, 1, 15, "#e08a00");
-  return d;
-}
-function exemploPersonagem() {
-  var d = novoDesenho(16);
-  retanguloEx(d, 5, 1, 10, 2, "#3b2a1a");        // cabelo
-  retanguloEx(d, 5, 3, 10, 6, "#f1c27d");        // rosto
-  px(d, 6, 4, "#1a1a1a"); px(d, 9, 4, "#1a1a1a"); // olhos
-  px(d, 7, 6, "#c68642"); px(d, 8, 6, "#c68642"); // boca
-  retanguloEx(d, 4, 7, 11, 10, "#3b6fe0");       // camiseta
-  retanguloEx(d, 3, 7, 3, 10, "#f1c27d");        // braço esquerdo
-  retanguloEx(d, 12, 7, 12, 10, "#f1c27d");      // braço direito
-  retanguloEx(d, 5, 11, 7, 13, "#2b3a67");       // perna esquerda
-  retanguloEx(d, 8, 11, 10, 13, "#2b3a67");      // perna direita
-  retanguloEx(d, 4, 14, 7, 14, "#e63946");       // tênis
-  retanguloEx(d, 8, 14, 11, 14, "#e63946");
-  return d;
-}
-var EXEMPLOS = [
-  { nome: "Coração", criar: exemploCoracao },
-  { nome: "Espada", criar: exemploEspada },
-  { nome: "Personagem", criar: exemploPersonagem }
-];
-function desenharExemplos() {
-  var caixa = el("exemplos");
-  caixa.innerHTML = "";
-  EXEMPLOS.forEach(function (exemplo) {
-    var desenho = exemplo.criar();
-    var botao = document.createElement("button");
-    botao.className = "exemplo";
-    var mini = document.createElement("canvas");
-    mini.width = 144; mini.height = 144;
-    pintarCanvas(mini, desenho.tamanho, desenho.pixels, { xadrez: true });
-    var rotulo = document.createElement("span");
-    rotulo.textContent = exemplo.nome;
-    botao.appendChild(mini);
-    botao.appendChild(rotulo);
-    botao.addEventListener("click", function () {
-      carregarDesenho(desenho, exemplo.nome.toLowerCase());
-    });
-    caixa.appendChild(botao);
-  });
-}
-// Coloca um desenho na tela, perguntando antes se já houver outro.
-function carregarDesenho(desenho, nome) {
-  var aplicar = function () {
-    guardarHistorico();
-    estado.tamanho = desenho.tamanho;
-    estado.pixels = desenho.pixels.slice();
-    el("tamanhoGrade").value = String(desenho.tamanho);
-    if (nome) el("nomeDesenho").value = nome;
-    desenharTela(); salvarRascunho();
-    avisar("Desenho aberto. Pode editar!");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-  if (desenhoVazio()) { aplicar(); return; }
-  perguntar("Abrir outro desenho?", "O desenho atual sai da tela (dá pra voltar com Desfazer).", [
-    { texto: "Abrir", valor: "abrir", primario: true },
-    { texto: "Cancelar", valor: "cancelar" }
-  ]).then(function (escolha) { if (escolha === "abrir") aplicar(); });
-}
-
-// ---------- Salvar no navegador (localStorage) ----------
-// Se o navegador bloquear (aba anônima etc.), guarda só na memória da página.
-var memoriaReserva = {};
-var CHAVE_PROJETOS = "editor-pixel-art-projetos-v1";
-var CHAVE_RASCUNHO = "editor-pixel-art-rascunho-v1";
-function guardarLocal(chave, valor) {
-  try { localStorage.setItem(chave, valor); }
-  catch (e) { memoriaReserva[chave] = valor; }
-}
-function lerLocal(chave) {
-  try { return localStorage.getItem(chave); }
-  catch (e) { return memoriaReserva[chave] || null; }
-}
-function lerProjetos() {
-  try { return JSON.parse(lerLocal(CHAVE_PROJETOS) || "{}"); }
-  catch (e) { return {}; }
-}
-var rascunhoTimer = null;
-function salvarRascunho() {
-  // Rascunho automático: ao reabrir o arquivo, o desenho continua lá.
-  clearTimeout(rascunhoTimer);
-  rascunhoTimer = setTimeout(function () {
-    guardarLocal(CHAVE_RASCUNHO, JSON.stringify({
-      tamanho: estado.tamanho, pixels: estado.pixels,
-      nome: el("nomeDesenho").value, cor: estado.cor, recentes: estado.recentes
-    }));
-  }, 350);
-}
-function desenharProjetos() {
-  var caixa = el("listaProjetos");
-  var projetos = lerProjetos();
-  var nomes = Object.keys(projetos).sort(function (a, b) {
-    return (projetos[b].salvoEm || 0) - (projetos[a].salvoEm || 0);
-  });
-  caixa.innerHTML = "";
-  if (!nomes.length) {
-    caixa.innerHTML = '<p class="vazio">Nenhum desenho salvo ainda. Desenhe, dê um nome e toque em "Salvar desenho".</p>';
-    return;
-  }
-  nomes.forEach(function (nome) {
-    var projeto = projetos[nome];
-    var cartao = document.createElement("div");
-    cartao.className = "projeto";
-    var mini = document.createElement("canvas");
-    mini.width = 192; mini.height = 192;
-    pintarCanvas(mini, projeto.tamanho, projeto.pixels, {});
-    var titulo = document.createElement("div");
-    titulo.className = "nome";
-    titulo.textContent = nome;
-    var meta = document.createElement("div");
-    meta.className = "meta";
-    meta.textContent = projeto.tamanho + " × " + projeto.tamanho +
-      (projeto.salvoEm ? " · " + new Date(projeto.salvoEm).toLocaleDateString("pt-BR") : "");
-    var acoes = document.createElement("div");
-    acoes.className = "acoes";
-    var abrir = document.createElement("button");
-    abrir.className = "btn primario";
-    abrir.textContent = "Abrir";
-    abrir.addEventListener("click", function () {
-      carregarDesenho({ tamanho: projeto.tamanho, pixels: projeto.pixels }, nome);
-    });
-    var apagar = document.createElement("button");
-    apagar.className = "btn";
-    apagar.textContent = "Apagar";
-    apagar.addEventListener("click", function () {
-      perguntar("Apagar \"" + nome + "\"?", "Esse desenho salvo será apagado deste navegador.", [
-        { texto: "Apagar", valor: "apagar", primario: true },
-        { texto: "Cancelar", valor: "cancelar" }
-      ]).then(function (escolha) {
-        if (escolha !== "apagar") return;
-        var atuais = lerProjetos();
-        delete atuais[nome];
-        guardarLocal(CHAVE_PROJETOS, JSON.stringify(atuais));
-        desenharProjetos();
-        avisar("Desenho apagado.");
-      });
-    });
-    acoes.appendChild(abrir);
-    acoes.appendChild(apagar);
-    cartao.appendChild(mini);
-    cartao.appendChild(titulo);
-    cartao.appendChild(meta);
-    cartao.appendChild(acoes);
-    caixa.appendChild(cartao);
-  });
-}
-el("salvarDesenho").addEventListener("click", function () {
-  var nome = el("nomeDesenho").value.trim() || "meu-desenho";
-  var projetos = lerProjetos();
-  var salvar = function () {
-    projetos[nome] = {
-      tamanho: estado.tamanho, pixels: estado.pixels.slice(), salvoEm: Date.now()
-    };
-    guardarLocal(CHAVE_PROJETOS, JSON.stringify(projetos));
-    desenharProjetos();
-    avisar("Desenho \"" + nome + "\" salvo neste navegador.");
-  };
-  if (projetos[nome]) {
-    perguntar("Já existe um desenho com esse nome",
-      "Salvar por cima de \"" + nome + "\"? O desenho antigo será substituído.", [
-        { texto: "Salvar por cima", valor: "salvar", primario: true },
-        { texto: "Cancelar", valor: "cancelar" }
-      ]).then(function (escolha) { if (escolha === "salvar") salvar(); });
-  } else salvar();
-});
-
-// ---------- Baixar PNG e projeto ----------
-function nomeArquivo(extensao) {
-  var base = (el("nomeDesenho").value.trim() || "pixel-art")
-    .toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9-_]+/g, "-").replace(/^-+|-+$/g, "") || "pixel-art";
-  return base + "." + extensao;
-}
-function baixarArquivo(blob, nome) {
-  var endereco = URL.createObjectURL(blob);
-  var link = document.createElement("a");
-  link.href = endereco;
-  link.download = nome;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(function () { URL.revokeObjectURL(endereco); }, 4000);
-}
-el("escalaPng").addEventListener("change", atualizarInfo);
-el("baixarPng").addEventListener("click", function () {
-  if (desenhoVazio()) { avisar("Desenhe alguma coisa antes de baixar."); return; }
-  var escala = parseInt(el("escalaPng").value, 10);
-  var saida = document.createElement("canvas");
-  saida.width = estado.tamanho * escala;
-  saida.height = estado.tamanho * escala;
-  pintarCanvas(saida, estado.tamanho, estado.pixels, {
-    fundoBranco: el("fundoPng").value === "branco"
-  });
-  saida.toBlob(function (blob) {
-    if (blob) { baixarArquivo(blob, nomeArquivo("png")); avisar("PNG baixado!"); }
-  }, "image/png");
-});
-el("baixarProjeto").addEventListener("click", function () {
-  var dados = JSON.stringify({
-    aplicativo: "editor-pixel-art", versao: 1,
-    nome: el("nomeDesenho").value.trim() || "meu-desenho",
-    tamanho: estado.tamanho, pixels: estado.pixels
-  }, null, 2);
-  baixarArquivo(new Blob([dados], { type: "application/json" }), nomeArquivo("json"));
-  avisar("Projeto baixado. Dá pra abrir de novo aqui no editor.");
-});
-
-// ---------- Importar imagem e projeto ----------
-function componenteHex(valor) { return valor.toString(16).padStart(2, "0"); }
-el("importarImagem").addEventListener("change", function () {
-  var arquivo = this.files[0];
-  this.value = "";
-  if (!arquivo) return;
-  var endereco = URL.createObjectURL(arquivo);
-  var imagem = new Image();
-  imagem.onload = function () {
-    // Encolhe a imagem pra grade atual e lê a cor de cada pixel.
-    var tamanho = estado.tamanho;
-    var mini = document.createElement("canvas");
-    mini.width = tamanho; mini.height = tamanho;
-    var mc = mini.getContext("2d");
-    // Recorta o centro em quadrado pra não esticar a imagem.
-    var lado = Math.min(imagem.width, imagem.height);
-    mc.drawImage(imagem,
-      (imagem.width - lado) / 2, (imagem.height - lado) / 2, lado, lado,
-      0, 0, tamanho, tamanho);
-    URL.revokeObjectURL(endereco);
-    var dados = mc.getImageData(0, 0, tamanho, tamanho).data;
-    var pixels = [];
-    for (var i = 0; i < dados.length; i += 4) {
-      if (dados[i + 3] < 128) pixels.push(null); // quase transparente vira vazio
-      else pixels.push("#" + componenteHex(dados[i]) + componenteHex(dados[i + 1]) + componenteHex(dados[i + 2]));
-    }
-    carregarDesenho({ tamanho: tamanho, pixels: pixels },
-      arquivo.name.replace(/\.[^.]+$/, "") || "imagem-importada");
-    avisar("Imagem virou pixel art na grade " + tamanho + " × " + tamanho + ".");
-  };
-  imagem.onerror = function () {
-    URL.revokeObjectURL(endereco);
-    avisar("Não consegui abrir essa imagem.");
-  };
-  imagem.src = endereco;
-});
-el("abrirProjeto").addEventListener("change", function () {
-  var arquivo = this.files[0];
-  this.value = "";
-  if (!arquivo) return;
-  arquivo.text().then(function (texto) {
-    try {
-      var dados = JSON.parse(texto);
-      var tamanhosValidos = [6, 8, 9, 12, 16, 24, 32, 48];
-      if (tamanhosValidos.indexOf(dados.tamanho) === -1 ||
-          !Array.isArray(dados.pixels) ||
-          dados.pixels.length !== dados.tamanho * dados.tamanho) {
-        throw new Error("formato");
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Space Art — Museu de Arte em Pixels</title>
+    <style>
+      /* ===== Space Art: museu virtual em pixel art =====
+         Paleta em variáveis: parede clara de dia, galeria escura à noite. */
+      :root{
+        color-scheme: light dark;
+        --parede:#dde3da;
+        --parede-2:#cfd8cc;
+        --painel:#f6f7f1;
+        --tinta:#1e2620;
+        --tinta-suave:#556155;
+        --linha:#b9c4b4;
+        --dourado:#a97c14;
+        --dourado-2:#d9a92c;
+        --verde:#1d6b4f;
+        --verde-forte:#14503a;
+        --azul:#1d4e89;
+        --sombra:0 18px 40px rgba(30,40,30,.22);
+        --raio:16px;
       }
-      var pixels = dados.pixels.map(function (p) {
-        return (typeof p === "string" && /^#[0-9a-fA-F]{6}$/.test(p)) ? p.toLowerCase() : null;
+      @media (prefers-color-scheme: dark){
+        :root{
+          --parede:#10151a;
+          --parede-2:#161e26;
+          --painel:#1b232c;
+          --tinta:#f1ead6;
+          --tinta-suave:#b7bfae;
+          --linha:#33404c;
+          --dourado:#d9a92c;
+          --dourado-2:#f0c75e;
+          --verde:#2e9e73;
+          --verde-forte:#1d6b4f;
+          --azul:#5b93d6;
+          --sombra:0 18px 44px rgba(0,0,0,.55);
+        }
+      }
+      *{box-sizing:border-box}
+      html{scroll-behavior:smooth}
+      body{
+        margin:0;
+        font-family:ui-sans-system,system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+        color:var(--tinta);
+        background:
+          radial-gradient(1100px 480px at 50% -120px, color-mix(in srgb, var(--dourado-2) 22%, transparent), transparent 65%),
+          repeating-linear-gradient(90deg, transparent 0 118px, color-mix(in srgb, var(--tinta) 5%, transparent) 118px 120px),
+          linear-gradient(180deg,var(--parede),var(--parede-2));
+        background-attachment:fixed;
+        padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+      }
+      h1,h2,h3,.serif{font-family:Georgia,"Times New Roman",serif}
+      a{color:inherit}
+      button,input{font:inherit}
+      button{min-height:2.25rem;cursor:pointer}
+      :focus-visible{outline:3px solid var(--dourado-2);outline-offset:2px}
+
+      /* ===== Barra fixa do topo: entrada do editor sempre à vista ===== */
+      .topo{
+        position:sticky;top:0;z-index:40;
+        display:flex;align-items:center;gap:.7rem;
+        padding:.55rem clamp(.7rem,3vw,1.6rem);
+        background:color-mix(in srgb, var(--painel) 88%, transparent);
+        backdrop-filter:blur(10px);
+        border-bottom:2px solid var(--dourado);
+      }
+      .marca{font-family:Georgia,serif;font-weight:700;letter-spacing:.14em;font-size:.95rem;white-space:nowrap}
+      .marca span{color:var(--dourado)}
+      .topo .acoes{margin-left:auto;display:flex;gap:.55rem;flex:1;justify-content:flex-end}
+
+      /* ===== Botões grandes do editor (topo, hero, detalhe e rodapé) ===== */
+      .btn-editor{
+        display:inline-flex;align-items:center;justify-content:center;gap:.55rem;
+        min-height:3.4rem;padding:.7rem 1.25rem;border-radius:999px;
+        font-weight:800;font-size:1.02rem;line-height:1.15;text-align:center;
+        text-decoration:none;border:2px solid transparent;
+        transition:transform .12s ease, box-shadow .12s ease;
+      }
+      .btn-editor svg{width:1.35rem;height:1.35rem;flex:none}
+      .btn-abrir{background:var(--verde);color:#fff;box-shadow:0 8px 20px color-mix(in srgb,var(--verde) 45%,transparent)}
+      .btn-abrir:hover{background:var(--verde-forte);transform:translateY(-1px)}
+      .btn-baixar{background:var(--painel);color:var(--tinta);border-color:var(--dourado)}
+      .btn-baixar:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,.18)}
+      .topo .btn-editor{min-height:3rem;padding:.55rem 1rem;font-size:.95rem}
+
+      .miolo{max-width:1180px;margin:0 auto;padding:0 clamp(.8rem,3vw,1.6rem) 3.5rem}
+
+      /* ===== Hero: entrada do museu ===== */
+      .hero{
+        display:grid;grid-template-columns:1.15fr .85fr;gap:clamp(1.2rem,4vw,3rem);
+        align-items:center;padding:clamp(1.6rem,5vw,3.2rem) 0 1.6rem;
+      }
+      .hero h1{font-size:clamp(2.1rem,6vw,3.9rem);line-height:1.04;margin:.2rem 0 .8rem}
+      .hero h1 em{color:var(--dourado);font-style:normal}
+      .hero p{font-size:clamp(1.02rem,2.4vw,1.2rem);line-height:1.55;color:var(--tinta-suave);margin:0 0 1.3rem;max-width:34rem}
+      .hero .acoes{display:flex;flex-wrap:wrap;gap:.7rem}
+      .hero .btn-editor{min-height:3.9rem;font-size:1.12rem;padding:.85rem 1.5rem;flex:1 1 15rem}
+      .numeros{display:flex;gap:1.6rem;margin-top:1.5rem;flex-wrap:wrap}
+      .numeros div strong{display:block;font-family:Georgia,serif;font-size:1.7rem;color:var(--dourado)}
+      .numeros div span{font-size:.85rem;color:var(--tinta-suave)}
+
+      /* Moldura dourada com holofote, usada no hero e nas obras */
+      .moldura{
+        position:relative;padding:.65rem;border-radius:6px;
+        background:linear-gradient(135deg,#8a6410,#e7c15c 28%,#9a7014 52%,#f2d67c 76%,#7c580d);
+        box-shadow:var(--sombra), inset 0 0 0 2px rgba(90,62,5,.55);
+      }
+      .moldura::before{ /* holofote caindo sobre a obra */
+        content:"";position:absolute;inset:-3.2rem 0 auto;height:5.5rem;pointer-events:none;
+        background:radial-gradient(55% 100% at 50% 0, rgba(255,236,170,.5), transparent 70%);
+      }
+      .moldura canvas{display:block;width:100%;height:auto;aspect-ratio:4/3;image-rendering:pixelated;background:#20242a;box-shadow:inset 0 0 0 3px rgba(40,28,4,.7)}
+      .hero-obra figcaption{text-align:center;margin-top:.7rem;color:var(--tinta-suave);font-size:.92rem}
+      .hero-obra{margin:0}
+
+      /* ===== Busca e filtro por sala ===== */
+      .controles{
+        position:sticky;top:4.15rem;z-index:30;
+        background:color-mix(in srgb, var(--painel) 92%, transparent);
+        backdrop-filter:blur(10px);
+        border:1px solid var(--linha);border-radius:var(--raio);
+        padding:.8rem;margin:1rem 0 1.6rem;box-shadow:0 10px 26px rgba(0,0,0,.12);
+      }
+      .busca-linha{display:flex;gap:.6rem;flex-wrap:wrap}
+      .busca{flex:1 1 16rem;position:relative}
+      .busca input{
+        width:100%;min-height:3.1rem;border-radius:999px;border:2px solid var(--linha);
+        background:var(--painel);color:var(--tinta);padding:.65rem 1.1rem .65rem 2.7rem;font-size:1rem;
+      }
+      .busca svg{position:absolute;left:.95rem;top:50%;transform:translateY(-50%);width:1.25rem;height:1.25rem;color:var(--tinta-suave)}
+      .btn-surpresa{
+        min-height:3.1rem;border-radius:999px;border:2px solid var(--azul);
+        background:transparent;color:var(--azul);font-weight:800;padding:.6rem 1.2rem;
+      }
+      .salas{display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.7rem}
+      .chip{
+        min-height:2.6rem;border-radius:999px;border:2px solid var(--linha);
+        background:transparent;color:var(--tinta);font-weight:700;padding:.45rem .95rem;font-size:.93rem;
+      }
+      .chip[aria-pressed="true"]{background:var(--dourado);border-color:var(--dourado);color:#1d1602}
+      .contagem{margin:.65rem .2rem 0;color:var(--tinta-suave);font-size:.92rem}
+
+      /* ===== Salas e parede de obras ===== */
+      .sala{margin:2.2rem 0}
+      .sala-cabeca{display:flex;align-items:baseline;gap:1rem;flex-wrap:wrap;border-bottom:2px solid var(--dourado);padding-bottom:.45rem;margin-bottom:1.3rem}
+      .sala-cabeca h2{margin:0;font-size:clamp(1.5rem,4vw,2.1rem)}
+      .sala-cabeca p{margin:0;color:var(--tinta-suave);flex:1 1 18rem;line-height:1.45}
+      .parede{display:grid;grid-template-columns:repeat(auto-fill,minmax(252px,1fr));gap:1.5rem 1.3rem}
+      .obra{
+        text-align:left;background:transparent;border:0;padding:0;color:inherit;width:100%;
+      }
+      .obra .moldura{transition:transform .15s ease}
+      .obra:hover .moldura,.obra:focus-visible .moldura{transform:translateY(-4px)}
+      .placa{
+        margin:.65rem auto 0;max-width:92%;text-align:center;
+        background:linear-gradient(180deg,color-mix(in srgb,var(--dourado-2) 26%,var(--painel)),var(--painel));
+        border:1px solid var(--dourado);border-radius:8px;padding:.5rem .7rem;
+      }
+      .placa strong{display:block;font-family:Georgia,serif;font-size:1.02rem;line-height:1.25}
+      .placa span{font-size:.86rem;color:var(--tinta-suave)}
+      .vazio{text-align:center;padding:3rem 1rem;color:var(--tinta-suave);font-size:1.05rem}
+
+      /* ===== Detalhe da obra (janela sobre a parede) ===== */
+      .veu{
+        position:fixed;inset:0;z-index:60;display:none;
+        background:rgba(8,10,12,.72);backdrop-filter:blur(4px);
+        overflow-y:auto;padding:1rem .7rem calc(1rem + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+      }
+      .veu.aberto{display:block}
+      .detalhe{
+        max-width:920px;margin:2vh auto;background:var(--painel);color:var(--tinta);
+        border-radius:20px;border:2px solid var(--dourado);box-shadow:var(--sombra);
+        padding:clamp(1rem,3vw,1.8rem);position:relative;
+      }
+      .fechar{
+        position:absolute;top:.7rem;right:.7rem;width:2.9rem;height:2.9rem;border-radius:50%;
+        border:2px solid var(--linha);background:var(--painel);color:var(--tinta);
+        font-size:1.25rem;font-weight:800;line-height:1;z-index:2;
+      }
+      .detalhe-grade{display:grid;grid-template-columns:1fr 1fr;gap:clamp(1rem,3vw,2rem);align-items:start}
+      .detalhe h2{margin:.1rem 2.6rem .3rem 0;font-size:clamp(1.6rem,4.5vw,2.3rem);line-height:1.12}
+      .detalhe .autor{font-size:1.08rem;color:var(--dourado);font-weight:800;margin:0 0 .9rem}
+      .ficha{display:grid;grid-template-columns:auto 1fr;gap:.35rem .9rem;margin:0 0 1rem;font-size:.98rem}
+      .ficha dt{font-weight:800;color:var(--tinta-suave)}
+      .ficha dd{margin:0}
+      .detalhe .historia{line-height:1.65;font-size:1.04rem;margin:0 0 1rem}
+      .curiosidade{
+        border:1.5px dashed var(--dourado);border-radius:12px;padding:.8rem 1rem;
+        line-height:1.55;margin:0 0 1.2rem;background:color-mix(in srgb,var(--dourado-2) 12%,transparent);
+      }
+      .curiosidade strong{color:var(--dourado)}
+      .detalhe .acoes{display:flex;flex-wrap:wrap;gap:.65rem}
+      .detalhe .btn-editor{flex:1 1 13rem;min-height:3.7rem}
+      .detalhe .dica{color:var(--tinta-suave);font-size:.92rem;line-height:1.5;margin:.8rem 0 0}
+
+      /* ===== Chamada final: sua vez de criar ===== */
+      .criar{
+        margin-top:3rem;text-align:center;border:2px solid var(--dourado);border-radius:22px;
+        padding:clamp(1.6rem,4vw,2.6rem) 1.2rem;background:var(--painel);box-shadow:var(--sombra);
+      }
+      .criar h2{margin:0 0 .6rem;font-size:clamp(1.7rem,4.5vw,2.4rem)}
+      .criar p{color:var(--tinta-suave);line-height:1.6;max-width:36rem;margin:0 auto 1.4rem}
+      .criar .acoes{display:flex;flex-wrap:wrap;gap:.7rem;justify-content:center}
+      .criar .btn-editor{min-height:3.9rem;font-size:1.12rem;flex:0 1 19rem}
+      footer{text-align:center;color:var(--tinta-suave);font-size:.9rem;line-height:1.6;padding:2rem 1rem 0}
+
+      @media (max-width:760px){
+        .hero{grid-template-columns:1fr;padding-top:1.3rem}
+        .detalhe-grade{grid-template-columns:1fr}
+        .controles{top:3.9rem}
+      }
+      @media (max-width:560px){
+        .marca{display:none}
+        .topo .acoes{justify-content:stretch}
+        .topo .btn-editor{flex:1;font-size:.86rem;padding:.5rem .4rem}
+        .parede{grid-template-columns:1fr 1fr;gap:1.1rem .7rem}
+        .placa strong{font-size:.9rem}
+        .placa span{font-size:.78rem}
+        .moldura{padding:.4rem}
+        .hero .btn-editor{flex-basis:100%}
+      }
+      @media (prefers-reduced-motion:reduce){
+        html{scroll-behavior:auto}
+        *{transition:none!important}
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Barra fixa: o editor fica sempre a um toque de distância -->
+    <header class="topo">
+      <div class="marca">SPACE <span>ART</span></div>
+      <nav class="acoes" aria-label="Editor de Pixel Art">
+        <a class="btn-editor btn-abrir" href="editor.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+          Abrir o Editor de Pixel Art
+        </a>
+        <a class="btn-editor btn-baixar" href="editor.html" download="editor-pixel-art.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m6 11 6 6 6-6"/><path d="M4 21h16"/></svg>
+          Baixar o editor
+        </a>
+      </nav>
+    </header>
+
+    <main class="miolo">
+      <!-- Entrada do museu -->
+      <section class="hero">
+        <div>
+          <h1>Um museu de arte feito de <em>pixels</em></h1>
+          <p>As obras mais famosas do mundo, recriadas pixel por pixel e explicadas em linguagem simples. Passeia pelas salas, toca numa obra para conhecer a história dela — e depois cria a tua própria arte no editor.</p>
+          <div class="acoes">
+            <a class="btn-editor btn-abrir" href="editor.html">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+              Abrir o Editor de Pixel Art
+            </a>
+            <a class="btn-editor btn-baixar" href="editor.html" download="editor-pixel-art.html">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m6 11 6 6 6-6"/><path d="M4 21h16"/></svg>
+              Baixar o editor
+            </a>
+          </div>
+          <div class="numeros" aria-label="Números do museu">
+            <div><strong>42</strong><span>obras clássicas</span></div>
+            <div><strong>7</strong><span>salas por época</span></div>
+            <div><strong>500+</strong><span>anos de história</span></div>
+          </div>
+        </div>
+        <figure class="hero-obra">
+          <div class="moldura"><canvas id="heroCanvas" width="72" height="54" role="img" aria-label="Recriação em pixel art de A Noite Estrelada, de Van Gogh"></canvas></div>
+          <figcaption><strong class="serif">A Noite Estrelada</strong> · Vincent van Gogh, 1889 — recriada em pixels aqui no museu</figcaption>
+        </figure>
+      </section>
+
+      <!-- Busca e salas -->
+      <section class="controles" aria-label="Procurar obras">
+        <div class="busca-linha">
+          <label class="busca">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+            <input id="busca" type="search" placeholder="Procurar obra ou artista… ex.: Mona Lisa, Tarsila, onda" aria-label="Procurar obra ou artista" />
+          </label>
+          <button class="btn-surpresa" id="surpresa" type="button">Surpreende-me</button>
+        </div>
+        <div class="salas" id="filtros" role="group" aria-label="Filtrar por sala"></div>
+        <p class="contagem" id="contagem" aria-live="polite"></p>
+      </section>
+
+      <!-- As salas são montadas pelo JavaScript a partir do catálogo -->
+      <div id="museu"></div>
+      <p class="vazio" id="vazio" hidden>Nenhuma obra encontrada com essa procura. Tenta outro nome ou limpa o filtro.</p>
+
+      <!-- Chamada final -->
+      <section class="criar">
+        <h2>Agora é a tua vez de criar</h2>
+        <p>Todo artista começou com um primeiro desenho. Abre o editor, escolhe as cores e faz a tua obra — ou baixa o editor para usar quando quiseres, mesmo sem internet.</p>
+        <div class="acoes">
+          <a class="btn-editor btn-abrir" href="editor.html">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+            Abrir o Editor de Pixel Art
+          </a>
+          <a class="btn-editor btn-baixar" href="editor.html" download="editor-pixel-art.html">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m6 11 6 6 6-6"/><path d="M4 21h16"/></svg>
+            Baixar o editor
+          </a>
+        </div>
+      </section>
+
+      <footer>
+        Space Art — trazendo a arte para o povo e para os jovens demonstrarem o seu talento.<br />
+        Todas as obras aqui são recriações em pixel art feitas por código, inspiradas nos clássicos originais.
+      </footer>
+    </main>
+
+    <!-- Janela de detalhe da obra -->
+    <div class="veu" id="veu" role="dialog" aria-modal="true" aria-labelledby="detTitulo">
+      <article class="detalhe">
+        <button class="fechar" id="fechar" type="button" aria-label="Fechar detalhe da obra">×</button>
+        <div class="detalhe-grade">
+          <div class="moldura"><canvas id="detCanvas" width="72" height="54" role="img"></canvas></div>
+          <div>
+            <h2 id="detTitulo"></h2>
+            <p class="autor" id="detAutor"></p>
+            <dl class="ficha">
+              <dt>Ano</dt><dd id="detAno"></dd>
+              <dt>Sala</dt><dd id="detSala"></dd>
+              <dt>Técnica original</dt><dd id="detTecnica"></dd>
+            </dl>
+            <p class="historia" id="detHistoria"></p>
+            <p class="curiosidade"><strong>Curiosidade:</strong> <span id="detCuriosidade"></span></p>
+            <div class="acoes">
+              <a class="btn-editor btn-abrir" href="editor.html">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                Abrir o Editor de Pixel Art
+              </a>
+              <a class="btn-editor btn-baixar" href="editor.html" download="editor-pixel-art.html">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m6 11 6 6 6-6"/><path d="M4 21h16"/></svg>
+                Baixar o editor
+              </a>
+            </div>
+            <p class="dica">Gostaste desta obra? Tenta recriá-la no editor, pixel por pixel, do teu jeito.</p>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <script>
+      "use strict";
+      /* ============================================================
+         Catálogo do museu: 42 obras em 7 salas.
+         Cada obra tem o tipo de cena que o código desenha em pixels
+         e uma paleta própria. Nenhuma imagem de fora é usada.
+         ============================================================ */
+      var SALAS = [
+        { nome:"Renascimento", desc:"Séculos XV–XVI: a arte redescobre o corpo humano, a perspetiva e a natureza." },
+        { nome:"Barroco", desc:"Século XVII: luz e sombra fortes, emoção e movimento em cada cena." },
+        { nome:"Impressionismo", desc:"Final do século XIX: pintar a luz do momento, ao ar livre, com pinceladas soltas." },
+        { nome:"Pós-impressionismo", desc:"Depois dos impressionistas: cor intensa e emoção acima da realidade." },
+        { nome:"Arte moderna", desc:"Século XX: os artistas quebram as regras e inventam novas linguagens." },
+        { nome:"Arte brasileira", desc:"O Brasil a pintar-se a si mesmo: cores, povo e identidade própria." },
+        { nome:"Arte japonesa", desc:"Gravuras e biombos do Japão que encantaram o mundo inteiro." }
+      ];
+
+      /* Campos: t=título, a=artista, ano, sala, tec=técnica, tipo=cena,
+         pal=[fundo, meio, chão, destaque, escuro, claro], h=história, c=curiosidade */
+      var OBRAS = [
+        /* ---------- Renascimento ---------- */
+        {t:"Mona Lisa",a:"Leonardo da Vinci",ano:"1503–1506",sala:"Renascimento",tec:"Óleo sobre madeira",tipo:"retrato",
+         pal:["#5a6b52","#7d8f6a","#3c4a3a","#8a5a33","#2c2118","#e8c39a"],
+         h:"O retrato mais famoso do mundo. Leonardo pintou uma mulher com um sorriso misterioso que parece mudar conforme olhas para ela. Ele trabalhou na obra durante anos, aperfeiçoando cada sombra do rosto com camadas finíssimas de tinta.",
+         c:"A Mona Lisa foi roubada do museu do Louvre em 1911 e ficou desaparecida dois anos. Foi esse roubo que a tornou mundialmente famosa."},
+        {t:"A Criação de Adão",a:"Michelangelo",ano:"1512",sala:"Renascimento",tec:"Afresco (pintura na parede)",tipo:"maos",
+         pal:["#e6d7b8","#cbb489","#b89a6a","#c96f4a","#5a4632","#f2e6c8"],
+         h:"No teto da Capela Sistina, em Roma, Michelangelo pintou o momento em que Deus dá vida a Adão. As duas mãos quase se tocam — esse espacinho entre os dedos virou um dos símbolos mais conhecidos da arte.",
+         c:"Michelangelo pintou o teto inteiro deitado de costas em andaimes, durante cerca de quatro anos."},
+        {t:"O Nascimento de Vênus",a:"Sandro Botticelli",ano:"c. 1485",sala:"Renascimento",tec:"Têmpera sobre tela",tipo:"venus",
+         pal:["#a8c8c0","#7fb3a8","#e8dcc0","#d98a68","#4a5a52","#f6ead2"],
+         h:"Vênus, a deusa do amor, chega à praia em pé sobre uma concha gigante, empurrada pelo vento. Botticelli pintou uma história da mitologia grega numa época em que quase só se pintavam temas religiosos — foi uma grande novidade.",
+         c:"A obra ficou guardada numa villa da família Médici e só foi exposta ao público séculos depois."},
+        {t:"A Escola de Atenas",a:"Rafael Sanzio",ano:"1511",sala:"Renascimento",tec:"Afresco",tipo:"arquitetura",
+         pal:["#d8c9a3","#b39b6d","#8a744a","#7a4a5a","#4a3a28","#f0e4c4"],
+         h:"Rafael juntou numa sala imaginária os maiores pensadores da Grécia antiga, com Platão e Aristóteles no centro a conversar. É uma homenagem ao conhecimento: cada filósofo representa uma área do saber.",
+         c:"Rafael pintou-se a si mesmo no canto da obra, olhando para quem observa, como quem diz «eu também faço parte disto»."},
+        {t:"Davi",a:"Michelangelo",ano:"1504",sala:"Renascimento",tec:"Escultura em mármore",tipo:"estatua",
+         pal:["#c9d4d8","#9fb2ba","#7d929c","#e8e2d4","#5a6a72","#f4f0e4"],
+         h:"A estátua do jovem Davi antes de enfrentar o gigante Golias. Michelangelo esculpiu um bloco de mármore que outros artistas já tinham desistido de usar, e dele tirou uma figura de mais de cinco metros, cheia de tensão e coragem.",
+         c:"O bloco de mármore ficou abandonado durante 40 anos antes de Michelangelo, com apenas 26 anos, aceitar o desafio."},
+        {t:"A Primavera",a:"Sandro Botticelli",ano:"c. 1482",sala:"Renascimento",tec:"Têmpera sobre madeira",tipo:"jardim",
+         pal:["#3f5a3a","#5a7d4a","#7da35e","#e8b4c4","#26351f","#f6ead2"],
+         h:"Um jardim encantado onde Vênus e outras figuras da mitologia celebram a chegada da primavera. Botticelli pintou centenas de plantas e flores diferentes — um verdadeiro catálogo da natureza toscana.",
+         c:"Especialistas identificaram mais de 190 espécies de plantas diferentes pintadas nesta obra."},
+
+        /* ---------- Barroco ---------- */
+        {t:"Moça com Brinco de Pérola",a:"Johannes Vermeer",ano:"c. 1665",sala:"Barroco",tec:"Óleo sobre tela",tipo:"retrato",
+         pal:["#1e2422","#2c3532","#171c1a","#2a5a8a","#10130f","#f0d8b8"],
+         h:"Uma jovem vira a cabeça para olhar para nós, com um turbante azul e amarelo e um brinco de pérola que brilha na penumbra. Ninguém sabe quem ela era — talvez nem fosse uma pessoa real, mas um estudo de luz e expressão.",
+         c:"É conhecida como a «Mona Lisa do Norte» e inspirou um romance e um filme famosos."},
+        {t:"A Ronda Noturna",a:"Rembrandt van Rijn",ano:"1642",sala:"Barroco",tec:"Óleo sobre tela",tipo:"grupo",
+         pal:["#2a2118","#4a3826","#1c150e","#c9a24a","#120d08","#e8d8ae"],
+         h:"Uma companhia de guardas da cidade sai em marcha, com luz dourada a bater nas roupas e nas armas. Rembrandt transformou um retrato de grupo, que costumava ser parado e aborrecido, numa cena cheia de movimento, como um fotograma de filme.",
+         c:"A obra nem é noturna: séculos de verniz escurecido fizeram-na parecer uma cena de noite, e o nome pegou."},
+        {t:"As Meninas",a:"Diego Velázquez",ano:"1656",sala:"Barroco",tec:"Óleo sobre tela",tipo:"sala",
+         pal:["#4a4038","#6a5a4a","#33291f","#c9b458","#211a12","#efe4cc"],
+         h:"A princesa Margarida está rodeada pelas suas damas de companhia, e ao fundo, num espelho, aparecem o rei e a rainha. Velázquez pintou-se a si mesmo a pintar — é um quadro dentro do quadro, um jogo de olhares genial.",
+         c:"Até hoje os historiadores discutem: o espelho reflete o rei e a rainha, ou um quadro deles que o pintor está a fazer?"},
+        {t:"Cesto de Frutas",a:"Caravaggio",ano:"c. 1599",sala:"Barroco",tec:"Óleo sobre tela",tipo:"natureza",
+         pal:["#d8cdb4","#c4b494","#8a6f4a","#b8452e","#4a3826","#f2e8d2"],
+         h:"Um cesto de frutas tão real que parece saltar da tela: maçãs, uvas, figos e folhas já a murchar. Caravaggio mostrou que até objetos simples do dia a dia merecem ser o tema principal de um quadro.",
+         c:"As frutas têm manchas e sinais de podridão de propósito — Caravaggio pintava a realidade como ela é, sem enfeitar."},
+        {t:"Vista de Delft",a:"Johannes Vermeer",ano:"c. 1661",sala:"Barroco",tec:"Óleo sobre tela",tipo:"cidadeRio",
+         pal:["#a8c4d8","#d8e2e4","#5a7d8a","#b86a42","#3a4a52","#f4ecd8"],
+         h:"A cidade de Delft, na Holanda, vista do outro lado do rio numa manhã calma. A luz bate nas casas e reflete-se na água. Vermeer, famoso pelos interiores, mostrou aqui que também dominava as paisagens.",
+         c:"O escritor Marcel Proust chamou-lhe «o quadro mais bonito do mundo»."},
+        {t:"O Êxtase de Santa Teresa",a:"Gian Lorenzo Bernini",ano:"1652",sala:"Barroco",tec:"Escultura em mármore e bronze dourado",tipo:"raios",
+         pal:["#3a2f26","#5a4a38","#2a211a","#e7c15c","#1c150e","#f6efdd"],
+         h:"Bernini esculpiu Santa Teresa a flutuar numa nuvem, com raios dourados de bronze a descer do céu. É escultura, teatro e luz ao mesmo tempo: o artista até escondeu uma janela para a luz natural bater na obra.",
+         c:"Bernini tinha apenas 8 anos quando o pai, também escultor, percebeu o talento dele e o levou para Roma."},
+
+        /* ---------- Impressionismo ---------- */
+        {t:"Impressão, Nascer do Sol",a:"Claude Monet",ano:"1872",sala:"Impressionismo",tec:"Óleo sobre tela",tipo:"nascerSol",
+         pal:["#b8c8cc","#93aab2","#6a8894","#e87a3a","#3a4a52","#f2e8d2"],
+         h:"O porto de Le Havre ao amanhecer, com um sol laranja a nascer entre a neblina e barquinhos escuros na água. Monet pintou a impressão do momento, sem desenhar cada detalhe — e foi este quadro que deu nome ao Impressionismo.",
+         c:"Um crítico gozou com o título «Impressão» e chamou os artistas de «impressionistas» como insulto. Eles adotaram o nome com orgulho."},
+        {t:"Nenúfares",a:"Claude Monet",ano:"1906",sala:"Impressionismo",tec:"Óleo sobre tela",tipo:"nenufares",
+         pal:["#5a7d8a","#7da35e","#3f6b5a","#e8a8c4","#2c4a42","#eef2dc"],
+         h:"O lago do jardim de Monet em Giverny, cheio de flores de nenúfar a flutuar. Nos últimos 30 anos de vida, Monet pintou este lago mais de 250 vezes, em todas as luzes e estações.",
+         c:"Mesmo com a visão a falhar por causa de cataratas, Monet continuou a pintar os nenúfares até ao fim da vida."},
+        {t:"Baile no Moulin de la Galette",a:"Pierre-Auguste Renoir",ano:"1876",sala:"Impressionismo",tec:"Óleo sobre tela",tipo:"festa",
+         pal:["#7da35e","#a8c47a","#5a7d4a","#e87a9a","#3a4a2c","#f8f0da"],
+         h:"Uma tarde de domingo em Paris: jovens a dançar e a conversar debaixo das árvores, com a luz do sol a passar entre as folhas e a salpicar as roupas. Renoir pintou a alegria simples de estar com amigos.",
+         c:"Renoir pediu aos amigos que posassem como modelos e pintou a obra ao ar livre, no próprio local da festa."},
+        {t:"A Aula de Dança",a:"Edgar Degas",ano:"c. 1874",sala:"Impressionismo",tec:"Óleo sobre tela",tipo:"bailarinas",
+         pal:["#cbb489","#a8895e","#8a6f4a","#f2d8e0","#4a3a28","#fdf6ea"],
+         h:"Bailarinas a ensaiar numa sala de dança, umas a praticar, outras a descansar e a ajeitar o vestido. Degas adorava mostrar os bastidores, os momentos antes do espetáculo, com cortes de imagem parecidos com fotografias.",
+         c:"Degas fez mais de 1.500 obras sobre bailarinas ao longo da vida."},
+        {t:"Boulevard Montmartre",a:"Camille Pissarro",ano:"1897",sala:"Impressionismo",tec:"Óleo sobre tela",tipo:"cidade",
+         pal:["#c4cdd4","#9fb2ba","#6a7d88","#b86a42","#3a444c","#f2ecd8"],
+         h:"Uma grande avenida de Paris vista de uma janela de hotel: carruagens, árvores sem folhas e uma multidão apressada. Pissarro pintou a mesma vista em 14 versões, com sol, chuva, neve e noite.",
+         c:"Pissarro é chamado o «pai do Impressionismo» porque ensinou e apoiou quase todos os outros pintores do grupo."},
+        {t:"Mulher com Sombrinha",a:"Claude Monet",ano:"1875",sala:"Impressionismo",tec:"Óleo sobre tela",tipo:"campo",
+         pal:["#a8c8e0","#cfe0ea","#7da35e","#f2f2ea","#4a6b3a","#ffffff"],
+         h:"A mulher de Monet, Camille, e o filho pequeno num campo ventoso, com o vestido e a relva a mexer com o vento. É uma pintura rápida e luminosa, feita ao ar livre para apanhar a luz daquele instante.",
+         c:"Monet pintou outra versão da mesma cena anos depois, já com a filha como modelo."},
+
+        /* ---------- Pós-impressionismo ---------- */
+        {t:"A Noite Estrelada",a:"Vincent van Gogh",ano:"1889",sala:"Pós-impressionismo",tec:"Óleo sobre tela",tipo:"noite",
+         pal:["#1d3a6e","#2a5a9e","#16283f","#f2c53a","#0e1c2c","#f8e8a8"],
+         h:"Um céu noturno em turbilhão, com estrelas a brilhar como espirais sobre uma aldeia calma. Van Gogh pintou esta vista da janela do hospital onde estava internado, misturando o que via com o que sentia.",
+         c:"Van Gogh achava que a obra não era grande coisa. Hoje é uma das pinturas mais amadas do mundo."},
+        {t:"Girassóis",a:"Vincent van Gogh",ano:"1888",sala:"Pós-impressionismo",tec:"Óleo sobre tela",tipo:"girassois",
+         pal:["#e8c53a","#d9a92c","#b8860b","#7a4a1e","#5a3a12","#f8e8a8"],
+         h:"Um vaso com girassóis amarelos sobre amarelo: Van Gogh usou quase só tons da mesma cor para mostrar que isso bastava para criar luz e vida. Pintou a série para decorar a casa onde ia receber o amigo Gauguin.",
+         c:"Existem sete versões dos Girassóis, espalhadas por museus de vários países."},
+        {t:"O Grito",a:"Edvard Munch",ano:"1893",sala:"Pós-impressionismo",tec:"Óleo, têmpera e pastel sobre cartão",tipo:"grito",
+         pal:["#e87a3a","#d95a3a","#3a5a7d","#e8d8b8","#26303a","#f6ead2"],
+         h:"Uma figura numa ponte, de mãos na cara e boca aberta, enquanto o céu parece gritar com ela. Munch pintou a ansiedade e o medo que todos já sentimos alguma vez — por isso a imagem ficou tão famosa.",
+         c:"Munch escreveu no diário que, ao pôr do sol, sentiu «um grito infinito a atravessar a natureza»."},
+        {t:"Tarde de Domingo na Ilha de Grande Jatte",a:"Georges Seurat",ano:"1886",sala:"Pós-impressionismo",tec:"Óleo sobre tela (pontilhismo)",tipo:"pontilhismo",
+         pal:["#7da35e","#a8c47a","#5a8ab8","#e8e2d4","#3a5a3a","#f8f4e2"],
+         h:"Parisienses a descansar num parque junto ao rio, pintados só com pontinhos de cor lado a lado. De longe, os pontos misturam-se nos nossos olhos e formam a imagem — como os pixels de um ecrã!",
+         c:"Seurat demorou dois anos e fez dezenas de estudos para esta obra gigante, com mais de 3 metros de largura."},
+        {t:"Montanha Sainte-Victoire",a:"Paul Cézanne",ano:"c. 1904",sala:"Pós-impressionismo",tec:"Óleo sobre tela",tipo:"montanha",
+         pal:["#a8c8d8","#7da3b8","#c9a86a","#7d9e5e","#4a5a6a","#f2ecd8"],
+         h:"Cézanne pintou a mesma montanha perto da sua casa mais de 80 vezes, construindo a paisagem com manchas de cor como blocos. Esse jeito de montar a imagem abriu caminho para a arte moderna.",
+         c:"Picasso chamava a Cézanne «o pai de todos nós», reconhecendo que os artistas modernos aprenderam com ele."},
+        {t:"A Visão do Sermão",a:"Paul Gauguin",ano:"1888",sala:"Pós-impressionismo",tec:"Óleo sobre tela",tipo:"vermelho",
+         pal:["#c0392b","#a93226","#7d241a","#f2ead8","#4a1610","#fdf6ea"],
+         h:"Mulheres da Bretanha imaginam a luta bíblica de Jacó com um anjo, sobre um fundo vermelho intenso que não existe na realidade. Gauguin pintou o que se sente e se imagina, não só o que se vê.",
+         c:"Gauguin largou o emprego num banco aos 35 anos para se dedicar só à pintura."},
+
+        /* ---------- Arte moderna ---------- */
+        {t:"O Beijo",a:"Gustav Klimt",ano:"1908",sala:"Arte moderna",tec:"Óleo e folha de ouro sobre tela",tipo:"beijo",
+         pal:["#c9a227","#a8861a","#7d9e5e","#e8b48a","#5a4a10","#f8e8a8"],
+         h:"Um casal abraçado, envolto em mantos dourados cheios de padrões, à beira de um campo de flores. Klimt usava ouro de verdade nas pinturas, inspirado nos mosaicos antigos que viu em Itália.",
+         c:"O pai de Klimt era ourives, e foi com ele que o artista aprendeu a trabalhar o ouro."},
+        {t:"Composição com Vermelho, Azul e Amarelo",a:"Piet Mondrian",ano:"1930",sala:"Arte moderna",tec:"Óleo sobre tela",tipo:"mondrian",
+         pal:["#f4f1e8","#e8e4d8","#d8d2c2","#c0392b","#16181c","#ffffff"],
+         h:"Linhas pretas, fundo branco e blocos de vermelho, azul e amarelo. Mondrian queria pintar só o essencial: equilíbrio e harmonia com as formas mais simples possíveis. O estilo dele influenciou design, moda e arquitetura.",
+         c:"O vestido «Mondrian» de Yves Saint Laurent, de 1965, levou este quadro para as passereles de moda."},
+        {t:"A Persistência da Memória",a:"Salvador Dalí",ano:"1931",sala:"Arte moderna",tec:"Óleo sobre tela",tipo:"relogios",
+         pal:["#d8c9a3","#b89a6a","#8a6f4a","#c9cdd4","#4a3a28","#f6efdd"],
+         h:"Relógios moles a derreter numa paisagem vazia, como queijo ao sol. Dalí pintava sonhos com detalhe fotográfico — aqui, a ideia é que no sonho o tempo não funciona como na vida real.",
+         c:"Dalí dizia que a ideia dos relógios moles lhe veio ao ver queijo camembert a derreter ao sol."},
+        {t:"Guernica",a:"Pablo Picasso",ano:"1937",sala:"Arte moderna",tec:"Óleo sobre tela",tipo:"guernica",
+         pal:["#d8d5cc","#a8a49a","#6e6a60","#f2efe4","#23211c","#ffffff"],
+         h:"Um grito contra a guerra: Picasso pintou, só em preto, branco e cinzento, o sofrimento da vila espanhola de Guernica bombardeada durante a Guerra Civil. É um dos quadros de protesto mais poderosos de sempre.",
+         c:"Quando um oficial lhe perguntou se tinha sido ele a fazer aquilo, Picasso respondeu: «Não. Foram vocês.»"},
+        {t:"Composição VIII",a:"Wassily Kandinsky",ano:"1923",sala:"Arte moderna",tec:"Óleo sobre tela",tipo:"abstrato",
+         pal:["#efe6d2","#e2d4b4","#cbb489","#c0392b","#2c3a4a","#ffffff"],
+         h:"Círculos, triângulos e linhas a dançar como música. Kandinsky foi dos primeiros a pintar sem representar objetos: para ele, as cores e as formas sozinhas já transmitiam emoções, tal como os sons de uma sinfonia.",
+         c:"Kandinsky tinha sinestesia: conseguia «ouvir» cores e «ver» sons, o que inspirou muito a sua pintura."},
+        {t:"Autorretrato com Colar de Espinhos",a:"Frida Kahlo",ano:"1940",sala:"Arte moderna",tec:"Óleo sobre tela",tipo:"frida",
+         pal:["#3f6b4a","#5a8a5e","#2c4a34","#c0392b","#26351f","#f0d8b8"],
+         h:"Frida pintou-se de frente, séria, com um colar de espinhos, um beija-flor e animais ao ombro, rodeada de folhas. Depois de um acidente grave, ela pintou a própria dor e identidade com cores fortes do México.",
+         c:"Frida pintou cerca de 55 autorretratos e dizia: «Pinto-me porque sou o assunto que melhor conheço.»"},
+
+        /* ---------- Arte brasileira ---------- */
+        {t:"Abaporu",a:"Tarsila do Amaral",ano:"1928",sala:"Arte brasileira",tec:"Óleo sobre tela",tipo:"abaporu",
+         pal:["#7db8d8","#a8cfe4","#e8dcc0","#7da35e","#4a5a3a","#f8f0da"],
+         h:"Uma figura de pé enorme e cabeça pequena, sentada ao sol ao lado de um cacto. «Abaporu» significa «homem que come gente» em tupi, e a obra virou símbolo do movimento antropofágico: devorar a cultura de fora e criar algo bem brasileiro.",
+         c:"É a pintura brasileira mais valiosa do mundo e vive num museu em Buenos Aires, na Argentina."},
+        {t:"A Boba",a:"Anita Malfatti",ano:"1915–1916",sala:"Arte brasileira",tec:"Óleo sobre tela",tipo:"boba",
+         pal:["#e8b4a0","#d98a68","#7d5a8a","#3a7d8a","#4a2f3a","#f6e4d2"],
+         h:"Uma mulher sentada, pintada com cores fortes e formas deformadas de propósito. Anita trouxe as novidades da arte europeia para o Brasil e a exposição dela, em 1917, chocou o público — e ajudou a nascer o modernismo brasileiro.",
+         c:"A crítica feroz que Anita recebeu fez os jovens artistas se unirem em defesa dela, preparando a Semana de Arte Moderna de 1922."},
+        {t:"Cinco Moças de Guaratinguetá",a:"Di Cavalcanti",ano:"1930",sala:"Arte brasileira",tec:"Óleo sobre tela",tipo:"cincoMocas",
+         pal:["#e8c9a0","#d9a86a","#b87d4a","#c0392b","#5a3a22","#f8ecd2"],
+         h:"Cinco jovens numa varanda, com vestidos coloridos e olhares serenos. Di Cavalcanti pintava o povo brasileiro com carinho e cores quentes, celebrando a beleza comum das pessoas e das cidades do interior.",
+         c:"Di Cavalcanti também era caricaturista e ilustrador de jornais, e desenhava muito depressa."},
+        {t:"Café",a:"Candido Portinari",ano:"1935",sala:"Arte brasileira",tec:"Óleo sobre tela",tipo:"cafe",
+         pal:["#a8c47a","#7da35e","#c9a86a","#8a5a33","#4a3a22","#f2e4c4"],
+         h:"Trabalhadores a carregar sacas pesadas de café, com corpos musculosos e pés grandes bem fincados na terra. Portinari, filho de imigrantes italianos, pintou o trabalho e a vida do povo brasileiro como ninguém.",
+         c:"Portinari pintou mais de 5 mil obras, incluindo murais gigantes na sede da ONU, em Nova Iorque."},
+        {t:"Bandeirinhas",a:"Alfredo Volpi",ano:"década de 1950",sala:"Arte brasileira",tec:"Têmpera sobre tela",tipo:"bandeirinhas",
+         pal:["#2c3a5e","#3a4a72","#1e2a44","#e8b43a","#141c2c","#f8f0da"],
+         h:"Fileiras de bandeirinhas de festa junina a flutuar sobre o fundo, como um céu de papel colorido. Volpi transformou um motivo popular brasileiro em pintura geométrica, simples e cheia de ritmo.",
+         c:"Volpi era filho de imigrantes italianos e começou a pintar paredes de casas como operário, antes de virar artista famoso."},
+        {t:"Navio de Emigrantes",a:"Lasar Segall",ano:"1939–1941",sala:"Arte brasileira",tec:"Óleo sobre tela",tipo:"navio",
+         pal:["#8aa3b0","#6a8894","#4a6b7d","#c9b458","#2c3a42","#efe8d2"],
+         h:"Uma multidão apertada no convés de um navio, a viajar para uma vida nova. Segall, que emigrou da Europa para o Brasil, pintou a esperança e o cansaço de quem deixa a sua terra em busca de futuro.",
+         c:"O museu Lasar Segall, em São Paulo, fica na antiga casa e ateliê do artista."},
+
+        /* ---------- Arte japonesa ---------- */
+        {t:"A Grande Onda de Kanagawa",a:"Katsushika Hokusai",ano:"c. 1831",sala:"Arte japonesa",tec:"Xilogravura (gravura em madeira)",tipo:"onda",
+         pal:["#2a5a8a","#3a7db8","#d8e4e8","#f4f8f8","#1c3a5a","#ffffff"],
+         h:"Uma onda gigante com «garras» de espuma ameaça barcos de pescadores, enquanto o monte Fuji, calmo e pequeno, aparece ao fundo. É a imagem japonesa mais famosa do mundo, feita como gravura para vender a preços acessíveis.",
+         c:"Hokusai fez esta obra já com cerca de 70 anos, numa série de 36 vistas do monte Fuji."},
+        {t:"Fuji Vermelho",a:"Katsushika Hokusai",ano:"c. 1832",sala:"Arte japonesa",tec:"Xilogravura",tipo:"fuji",
+         pal:["#a8c8d8","#cfe0ea","#3f6b4a","#b8452e","#5a2f22","#ffffff"],
+         h:"O monte Fuji pintado de vermelho vivo sob um céu azul, com nuvens brancas e árvores ao pé. Hokusai mostrava a mesma montanha sagrada em cores e climas sempre diferentes, como se ela mudasse de humor.",
+         c:"O título original é «Vento Sul, Céu Claro»: no verão, o Fuji sem neve ganha tons avermelhados ao amanhecer."},
+        {t:"Chuva Repentina sobre a Ponte Shin-Ohashi",a:"Utagawa Hiroshige",ano:"1857",sala:"Arte japonesa",tec:"Xilogravura",tipo:"chuvaPonte",
+         pal:["#7d9eb0","#a8c0cc","#5a7d8a","#8a5a33","#33424c","#f2ecd8"],
+         h:"Uma chuvada súbita apanha as pessoas a atravessar uma ponte alta em Tóquio: uns correm, outros abrem guarda-chuvas. Hiroshige era mestre a pintar o tempo e as estações do ano.",
+         c:"Van Gogh admirava tanto Hiroshige que copiou esta gravura a óleo, com cores ainda mais fortes."},
+        {t:"Ameixeira em Flor",a:"Utagawa Hiroshige",ano:"1857",sala:"Arte japonesa",tec:"Xilogravura",tipo:"ameixeira",
+         pal:["#cfe0d8","#a8c8b8","#7da8a0","#e8a8c4","#4a3a2c","#fdf6ea"],
+         h:"Um ramo de ameixeira em flor atravessa a imagem em primeiro plano, com um jardim e um rio ao fundo. Esse corte ousado, como um zoom de fotografia, influenciou muitos pintores europeus.",
+         c:"A série «Cem Vistas Famosas de Edo» tem 118 gravuras da antiga Tóquio, uma para cada canto da cidade."},
+        {t:"Íris",a:"Ogata Kōrin",ano:"c. 1701",sala:"Arte japonesa",tec:"Tinta e cor sobre biombo com folha de ouro",tipo:"iris",
+         pal:["#d9b84a","#c9a227","#a8861a","#5a4a9e","#3f6b4a","#f8e8a8"],
+         h:"Flores de íris roxas e folhas verdes sobre um fundo todo dourado, pintadas num biombo de seis painéis. Kōrin simplificou as formas até quase virarem um padrão decorativo, elegante e moderno.",
+         c:"Os biombos serviam para dividir divisões da casa — era arte para viver dentro dela, não só para pendurar na parede."},
+        {t:"O Ator Ōtani Oniji III como Yakko Edobei",a:"Tōshūsai Sharaku",ano:"1794",sala:"Arte japonesa",tec:"Xilogravura",tipo:"kabuki",
+         pal:["#b8b0a0","#a39a86","#8a8270","#3a4a6e","#2c2620","#f0d8b8"],
+         h:"Um ator de teatro kabuki no meio de um gesto dramático, com expressão intensa e mãos em garra. Sharaku captava a emoção dos atores como uma fotografia instantânea, séculos antes de existir fotografia.",
+         c:"Sharaku trabalhou só durante cerca de 10 meses e depois desapareceu — ninguém sabe ao certo quem ele era."}
+      ];
+
+      /* ============================================================
+         O pincel de pixels: cada obra é desenhada por código numa
+         grelha de 72×54 "pixels" e ampliada com image-rendering:
+         pixelated, para ficar com cara de pixel art de verdade.
+         ============================================================ */
+      var LARG = 72, ALT = 54;
+
+      function pintarObra(canvas, obra, indice){
+        var ctx = canvas.getContext("2d");
+        var pal = obra.pal;
+        /* Gerador de acaso com semente: a mesma obra sai sempre igual */
+        var semente = (indice + 1) * 9973 + 17;
+        function acaso(){ semente = (semente * 1103515245 + 12345) % 2147483648; return semente / 2147483648; }
+        function entre(a,b){ return a + acaso() * (b - a); }
+        function escolhe(lista){ return lista[Math.floor(acaso() * lista.length)]; }
+
+        /* Ferramentas básicas de desenho em pixels */
+        function r(x,y,w,h,c){ ctx.fillStyle = c; ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h)); }
+        function px(x,y,c){ r(x,y,1,1,c); }
+        function elipse(cx,cy,rx,ry,c){
+          for(var y=-ry;y<=ry;y++) for(var x=-rx;x<=rx;x++)
+            if((x*x)/(rx*rx)+(y*y)/(ry*ry) <= 1) px(cx+x,cy+y,c);
+        }
+        function circulo(cx,cy,raio,c){ elipse(cx,cy,raio,raio,c); }
+        function linha(x1,y1,x2,y2,c,esp){
+          esp = esp || 1;
+          var passos = Math.max(Math.abs(x2-x1),Math.abs(y2-y1),1);
+          for(var i=0;i<=passos;i++)
+            r(x1+(x2-x1)*i/passos-esp/2, y1+(y2-y1)*i/passos-esp/2, esp, esp, c);
+        }
+        function triangulo(x,y,w,h,c,paraBaixo){
+          for(var i=0;i<h;i++){
+            var t = paraBaixo ? i/h : 1-i/h;
+            var largura = Math.max(1, Math.round(w*t));
+            r(x+(w-largura)/2, y+i, largura, 1, c);
+          }
+        }
+        function salpicos(n,cores,x0,y0,x1,y1){
+          for(var i=0;i<n;i++) px(entre(x0,x1), entre(y0,y1), escolhe(cores));
+        }
+        /* Figura humana simples: cabeça, cabelo, tronco/vestido e pernas */
+        function figura(x,y,esc,roupa,pele,cabelo,vestido){
+          elipse(x,y,2.4*esc,2.8*esc,pele);
+          elipse(x,y-1.6*esc,2.6*esc,1.8*esc,cabelo);
+          r(x-2.4*esc,y-1*esc,1.2*esc,4*esc,cabelo);
+          r(x+1.3*esc,y-1*esc,1.2*esc,4*esc,cabelo);
+          if(vestido){
+            triangulo(x-4.5*esc,y+2.6*esc,9*esc,10*esc,roupa,false);
+          } else {
+            r(x-2.6*esc,y+2.6*esc,5.2*esc,6*esc,roupa);
+            r(x-2.4*esc,y+8.6*esc,1.8*esc,5*esc,pal[4]);
+            r(x+0.7*esc,y+8.6*esc,1.8*esc,5*esc,pal[4]);
+          }
+          linha(x-2.4*esc,y+3.4*esc,x-4.4*esc,y+7.6*esc,pele,1.4*esc);
+          linha(x+2.4*esc,y+3.4*esc,x+4.4*esc,y+7.6*esc,pele,1.4*esc);
+        }
+        function arvore(x,y,esc,folha){
+          r(x-0.8*esc,y,1.6*esc,7*esc,"#5a4632");
+          circulo(x,y-3*esc,4.6*esc,folha);
+          circulo(x-3.4*esc,y-0.5*esc,3.2*esc,folha);
+          circulo(x+3.4*esc,y-0.5*esc,3.2*esc,folha);
+          salpicos(Math.round(14*esc),[pal[5],folha],x-6*esc,y-8*esc,x+6*esc,y+1);
+        }
+        function ceuEChao(linhaChao){
+          r(0,0,LARG,linhaChao,pal[0]);
+          r(0,linhaChao-8,LARG,8,pal[1]);
+          r(0,linhaChao,LARG,ALT-linhaChao,pal[2]);
+        }
+        function nuvens(n,c){
+          for(var i=0;i<n;i++){
+            var x=entre(4,64), y=entre(3,14);
+            elipse(x,y,entre(4,8),1.6,c); elipse(x+3,y-1,3.4,1.4,c);
+          }
+        }
+
+        /* Fundo base; cada cena pinta por cima */
+        r(0,0,LARG,ALT,pal[0]);
+
+        var cenas = {
+          retrato:function(){
+            r(0,0,LARG,ALT,pal[0]); r(0,40,LARG,14,pal[2]);
+            elipse(36,24,17,21,pal[1]);
+            elipse(36,25,11,15,pal[4]);
+            r(25,22,4,20,pal[4]); r(43,22,4,20,pal[4]);
+            elipse(36,23,7.5,9.5,pal[5]);
+            elipse(36,15.5,8,4,pal[4]);
+            r(29,12,14,3,pal[3]); r(31,10,10,2.4,pal[3]);
+            px(33,22,pal[4]); px(39,22,pal[4]);
+            linha(32,20,34,20,pal[4]); linha(38,20,40,20,pal[4]);
+            linha(36,23,35.4,26,"#c98f5f");
+            linha(33.4,28.4,36,29.2,"#a85a4a"); linha(36,29.2,38.6,28.4,"#a85a4a");
+            elipse(31,26,1.8,1.2,"#e0a184"); elipse(41,26,1.8,1.2,"#e0a184");
+            circulo(44.6,30,1.5,"#f8f4e8");
+            r(33,32,6,4,pal[5]);
+            triangulo(20,54,32,19,pal[3],false);
+            triangulo(27,54,18,15,pal[4],false);
+            salpicos(60,[pal[1],pal[2]],0,0,71,53);
+          },
+          maos:function(){
+            r(0,0,LARG,ALT,pal[5]); nuvens(5,pal[0]);
+            salpicos(120,[pal[0],pal[2]],0,30,71,53);
+            triangulo(0,6,26,20,pal[3],true); triangulo(2,4,20,16,"#a85a6e",true);
+            linha(16,20,31,25,pal[5],4.4); elipse(32,25.4,3.4,1.9,pal[5]);
+            linha(34,24.6,37,24.2,pal[5],1.3); linha(34,26.2,36.6,26.4,pal[5],1.3);
+            linha(62,40,44,29,pal[5],4.6); elipse(42,28.4,3.4,1.9,pal[5]);
+            linha(40,27.6,37.6,27.2,pal[5],1.3); linha(40,29.2,37.8,29.6,pal[5],1.3);
+            elipse(64,44,10,8,pal[2]);
+            circulo(38,26,1,"#ffffff");
+          },
+          venus:function(){
+            ceuEChao(38); nuvens(4,pal[5]);
+            for(var i=0;i<26;i++) linha(entre(0,70),entre(30,42),entre(4,72),entre(30,42),pal[5]);
+            for(var a=-70;a<=70;a+=10){
+              var rad=a*Math.PI/180;
+              linha(36,46,36+Math.sin(rad)*15,46-Math.cos(rad)*13,pal[5],1.6);
+            }
+            elipse(36,46,15,4,"#e8c9a8");
+            figura(36,20,1.25,pal[5],"#f0d0ae","#c98a3a",true);
+            r(31,14,2.4,18,"#c98a3a"); r(38.6,14,2.4,18,"#c98a3a");
+            figura(12,24,1,"#a8c8b8","#e8c39a","#5a4632",true);
+            figura(60,24,1,"#e8b4c4","#e8c39a","#7a4a2c",true);
+            salpicos(50,["#e8a8c4",pal[5]],0,4,71,34);
+          },
+          arquitetura:function(){
+            r(0,0,LARG,ALT,pal[5]); r(0,38,LARG,16,pal[2]);
+            for(var i=0;i<5;i++){
+              var x=4+i*14;
+              r(x,10,3,30,pal[1]); r(x+9,10,3,30,pal[1]);
+              elipse(x+7.5,11,6,5,pal[1]); elipse(x+7.5,12,4,3.6,pal[0]);
+            }
+            for(var j=0;j<6;j++) linha(36,40,j*14,54,pal[4]);
+            figura(33,24,1.05,"#a83a3a","#e8c39a","#d8d2c2",false);
+            figura(40,24,1.05,"#3a5a8a","#e8c39a","#4a3421",false);
+            [12,18,54,60].forEach(function(x,k){
+              figura(x,28+(k%2)*3,0.85,escolhe(["#7a4a5a","#4a6b5a","#b8860b","#5a4a7d"]),"#e8c39a","#4a3421",k%2===0);
+            });
+          },
+          estatua:function(){
+            ceuEChao(44); nuvens(4,pal[5]);
+            r(28,44,16,4,pal[1]); r(31,40,10,4,pal[2]);
+            var marmore=pal[5], sombra=pal[1];
+            elipse(36,12,3.4,4,marmore); elipse(36,9,3.6,2.2,sombra);
+            r(32.6,16,6.8,11,marmore); r(37.4,16,2,11,sombra);
+            linha(33,18,27,26,marmore,2.6); linha(39.4,18,43,13,marmore,2.6);
+            circulo(43.4,12,1.8,sombra);
+            linha(34,27,32.4,40,marmore,3); linha(38,27,40.4,40,marmore,3);
+            r(30.6,39.4,3.6,1.6,marmore); r(39,39.4,3.6,1.6,marmore);
+            arvore(12,38,1,pal[2]); arvore(60,38,0.9,pal[2]);
+          },
+          jardim:function(){
+            r(0,0,LARG,ALT,pal[0]); r(0,36,LARG,18,pal[2]);
+            for(var i=0;i<7;i++) arvore(4+i*11,30,1.15,pal[1]);
+            salpicos(220,["#e8a8c4","#f2e8a8","#ffffff","#d96a8a"],0,34,71,53);
+            var vestidos=["#f2e4d2","#e8b4c4","#a8c8b8","#f2d8a8","#c4d4ea"];
+            [12,24,36,48,60].forEach(function(x,k){
+              figura(x,26+(k%2)*2,1.05,vestidos[k],"#f0d0ae",escolhe(["#7a4a2c","#c98a3a","#4a3421"]),true);
+            });
+          },
+          grupo:function(){
+            r(0,0,LARG,ALT,pal[0]);
+            for(var i=0;i<20;i++) linha(10+i*2.6,0,26+i*2.2,54,"rgba(232,216,174,0.16)",3);
+            r(52,4,16,10,pal[3]); linha(52,4,52,34,pal[4],1.6);
+            for(var f=0;f<9;f++){
+              var x=6+f*7.4, y=26+(f%3)*4;
+              figura(x,y,1.05,escolhe(["#7a3a2c","#3a4a5e","#8a6a2a","#4a5a3a"]),"#e8c39a","#2c2118",false);
+              linha(x+3,y+2,x+8,y-9,pal[5],1);
+            }
+            circulo(20,44,5,pal[5]); circulo(20,44,3.6,pal[3]);
+          },
+          sala:function(){
+            r(0,0,LARG,ALT,pal[1]); r(0,42,LARG,12,pal[2]);
+            r(56,6,13,30,pal[5]);
+            r(6,8,12,16,pal[4]); r(8,10,8,12,pal[3]);
+            r(30,12,11,15,pal[4]); r(32,14,7,11,pal[5]);
+            figura(36,24,1.15,pal[5],"#f0d0ae","#c98a3a",true);
+            figura(24,26,1,"#7a4a5a","#e8c39a","#4a3421",true);
+            figura(48,26,1,"#4a6b5a","#e8c39a","#2c2118",true);
+            figura(12,22,1.1,pal[4],"#e8c39a","#2c2118",false);
+            linha(16,30,20,44,pal[4],1.4); linha(20,30,16,44,pal[4],1.4);
+            elipse(58,46,4,2.4,pal[5]); circulo(62,44,1.8,pal[5]);
+          },
+          natureza:function(){
+            r(0,0,LARG,ALT,pal[0]); r(0,38,LARG,16,pal[2]);
+            r(14,38,44,3,pal[4]);
+            triangulo(20,30,32,12,"#a87d4a",true);
+            for(var i=0;i<5;i++) linha(22+i*7,31,25+i*5,41,pal[4]);
+            var frutas=["#c0392b","#e8a83a","#7da35e","#8a4a7d","#d96a3a","#a83a5a"];
+            for(var f=0;f<14;f++) circulo(24+(f%7)*4.2,27-Math.floor(f/7)*4.4,2.6,frutas[f%frutas.length]);
+            for(var u=0;u<12;u++) circulo(52+(u%3)*2.2,30+Math.floor(u/3)*2.2,1.3,"#5a3a7d");
+            salpicos(40,[pal[3],"#7da35e"],18,16,56,30);
+          },
+          cidadeRio:function(){
+            ceuEChao(34); nuvens(5,pal[5]);
+            var x=2;
+            while(x<66){
+              var w=entre(6,11), h=entre(9,17);
+              r(x,34-h,w,h,escolhe(["#b86a42","#c98a5a","#8a5a42","#d8c9a3"]));
+              triangulo(x-1,34-h-4,w+2,4,"#6e3a2c",false);
+              for(var j=0;j<3;j++) r(x+1.4+j*(w/3),34-h+3,1.6,2.4,pal[5]);
+              x+=w+1.4;
+            }
+            r(58,8,4,26,"#8a6a4a"); triangulo(56.6,2,6.8,6,"#4a5a6a",false);
+            for(var i=0;i<40;i++) linha(entre(0,60),entre(37,52),entre(8,72),entre(37,52),pal[5]);
+            salpicos(26,[pal[4]],0,32,71,36);
+          },
+          raios:function(){
+            r(0,0,LARG,ALT,pal[0]);
+            for(var i=-6;i<=6;i++) linha(36+i*1.6,0,36+i*4.6,40,pal[3],1.3);
+            elipse(36,42,20,6,pal[5]); elipse(24,45,13,5,pal[1]); elipse(48,45,13,5,pal[1]);
+            figura(34,26,1.2,pal[5],"#f0d0ae","#7a4a2c",true);
+            figura(48,30,0.85,"#e8b4c4","#f0d0ae","#c98a3a",true);
+            elipse(52,28,4,2,pal[5]);
+            salpicos(60,[pal[3],pal[5]],0,0,71,30);
+          },
+          nascerSol:function(){
+            for(var i=0;i<9;i++) r(0,i*6,LARG,6,i%2?pal[0]:pal[1]);
+            r(0,32,LARG,22,pal[2]);
+            circulo(46,20,4.6,pal[3]); circulo(46,20,6.4,"rgba(232,122,58,0.35)");
+            for(var j=0;j<34;j++) linha(entre(0,58),entre(34,52),entre(10,72),entre(34,52),j%3?pal[5]:pal[3]);
+            [14,26,58].forEach(function(x){
+              triangulo(x-5,36,10,3.4,pal[4],true);
+              linha(x,36,x,24,pal[4],1.2); linha(x,25,x+4,33,pal[4]);
+            });
+            salpicos(30,[pal[4]],0,26,71,34);
+          },
+          nenufares:function(){
+            r(0,0,LARG,ALT,pal[0]);
+            for(var i=0;i<46;i++) elipse(entre(2,70),entre(2,52),entre(4,10),entre(1.4,2.6),escolhe([pal[1],pal[2],"#8ab8c4","#a8c47a"]));
+            for(var f=0;f<16;f++){
+              var x=entre(5,67), y=entre(6,50);
+              elipse(x,y,3.4,1.7,"#4a7d4a");
+              circulo(x+1,y-1,1.5,pal[3]); px(x+1,y-2,pal[5]);
+            }
+            for(var a=0;a<=20;a++){
+              var t=a/20; px(14+t*44,12-Math.sin(t*Math.PI)*5,"#7da38a"); px(14+t*44,13-Math.sin(t*Math.PI)*5,"#5a8a6e");
+            }
+          },
+          festa:function(){
+            r(0,0,LARG,ALT,pal[1]); r(0,34,LARG,20,pal[2]);
+            for(var i=0;i<6;i++) arvore(4+i*13,26,1.3,pal[0]);
+            salpicos(180,[pal[5],"#f2e8a8"],0,0,71,36);
+            var cores=["#e87a9a","#5a8ab8","#f2e4d2","#c0392b","#7d5a8a","#e8b43a"];
+            for(var f=0;f<8;f++)
+              figura(7+f*8.4,30+(f%2)*5,0.95,cores[f%cores.length],"#f0d0ae","#4a3421",f%2===0);
+            elipse(20,46,7,2,pal[5]); elipse(52,47,7,2,pal[5]);
+          },
+          bailarinas:function(){
+            r(0,0,LARG,ALT,pal[0]);
+            for(var i=0;i<7;i++) linha(0,54-i*3,72,40-i*3,pal[2]);
+            r(56,4,13,24,pal[5]); linha(62.5,4,62.5,28,pal[2],1.4);
+            figura(36,20,1.1,pal[4],"#e8c39a","#d8d2c2",false);
+            linha(36,26,36,40,pal[4],1.6);
+            [12,22,50,61].forEach(function(x,k){
+              var y=26+(k%2)*5;
+              elipse(x,y,2.2,2.6,"#f0d0ae"); elipse(x,y-2,2.2,1.4,"#4a3421");
+              triangulo(x-5,y+8,10,6,pal[3],false);
+              linha(x-1,y+13,x-3,y+20,"#f0d0ae",1.6); linha(x+1,y+13,x+3.4,y+20,"#f0d0ae",1.6);
+              linha(x-2,y+3,x-6,y-2,"#f0d0ae",1.3); linha(x+2,y+3,x+6,y-2,"#f0d0ae",1.3);
+            });
+          },
+          cidade:function(){
+            r(0,0,LARG,ALT,pal[0]); nuvens(3,pal[5]);
+            for(var i=0;i<4;i++){
+              var h=30-i*5;
+              r(i*7,34-h,7,h,escolhe(["#c9b8a0","#a89a86","#d8cbb4"]));
+              r(65-i*7,34-h,7,h,escolhe(["#c9b8a0","#b8a892","#d8cbb4"]));
+              triangulo(i*7-0.6,30-h,8.2,4,"#5a6a72",false);
+              triangulo(64.4-i*7,30-h,8.2,4,"#5a6a72",false);
+            }
+            triangulo(20,54,32,22,pal[2],true);
+            for(var a=0;a<5;a++){ arvore(24+a*1.5,32+a*4.4,0.55+a*0.13,pal[4]); arvore(48-a*1.5,32+a*4.4,0.55+a*0.13,pal[4]); }
+            salpicos(90,[pal[4],pal[3],pal[5]],24,32,48,53);
+            elipse(36,44,5,2.2,pal[4]); circulo(32,47,1.7,pal[4]); circulo(40,47,1.7,pal[4]);
+          },
+          campo:function(){
+            ceuEChao(30); nuvens(5,pal[5]);
+            salpicos(160,["#a8c47a",pal[5],"#e8e8a8"],0,32,71,53);
+            figura(34,22,1.3,pal[5],"#f0d0ae","#7a4a2c",true);
+            triangulo(24,8,22,8,"#b8d4e4",false);
+            linha(35,15,37,26,pal[4],1.2);
+            figura(46,32,0.8,pal[5],"#f0d0ae","#c98a3a",false);
+            for(var i=0;i<8;i++) linha(4+i*9,54,10+i*8,38,"rgba(255,255,255,0.25)");
+          },
+          noite:function(){
+            r(0,0,LARG,ALT,pal[0]);
+            for(var i=0;i<7;i++) r(0,i*6,LARG,3,i%2?pal[1]:"rgba(42,90,158,0.5)");
+            [[18,14],[40,10],[58,18],[30,22]].forEach(function(c){
+              for(var a=0;a<26;a++){
+                var ang=a*0.55, rad=1+a*0.34;
+                px(c[0]+Math.cos(ang)*rad*1.5,c[1]+Math.sin(ang)*rad*0.62,a%3?"#7db8e8":pal[5]);
+              }
+            });
+            [[10,8],[26,6],[48,14],[64,7],[36,18],[56,26]].forEach(function(e){
+              circulo(e[0],e[1],2.6,"rgba(242,197,58,0.4)"); circulo(e[0],e[1],1.5,pal[3]);
+            });
+            elipse(65,8,3.4,4.4,pal[3]); elipse(63.6,7,3,3.8,pal[0]);
+            r(0,40,LARG,14,pal[4]);
+            for(var h=0;h<8;h++){
+              var x=14+h*7.2;
+              r(x,44,5.4,6,"#22344c"); triangulo(x-0.6,41.4,6.6,3,"#16283f",false);
+              r(x+1,46,1.6,2,pal[3]); r(x+3.2,46,1.6,2,pal[3]);
+            }
+            triangulo(2,54,11,40,"#0e2418",false);
+            triangulo(4.4,54,6.4,30,"#16301f",false);
+            linha(58,50,58,38,pal[5],1.4); triangulo(54.6,38,6.8,4,pal[5],false);
+          },
+          girassois:function(){
+            r(0,0,LARG,ALT,pal[0]); r(0,40,LARG,14,pal[2]);
+            triangulo(29,54,14,14,"#c98a3a",true); r(30,40,12,3,"#a86f2a");
+            var flores=[[24,20],[36,13],[48,19],[29,29],[44,30],[36,24]];
+            flores.forEach(function(f){
+              linha(36,41,f[0],f[1]+3,"#5a7d3a",1.6);
+              for(var p=0;p<10;p++){
+                var ang=p/10*Math.PI*2;
+                elipse(f[0]+Math.cos(ang)*4.4,f[1]+Math.sin(ang)*4.4,2.2,1.6,"#f2c53a");
+              }
+              circulo(f[0],f[1],3.2,pal[3]); circulo(f[0],f[1],1.8,pal[4]);
+            });
+            salpicos(70,[pal[1],pal[5]],0,0,71,38);
+          },
+          grito:function(){
+            for(var i=0;i<6;i++)
+              for(var x=0;x<LARG;x++) px(x,3+i*4.4+Math.sin(x*0.24+i)*1.6,i%2?pal[0]:pal[1]);
+            r(0,27,LARG,13,pal[2]);
+            for(var j=0;j<24;j++) linha(entre(0,58),entre(29,38),entre(10,72),entre(29,38),pal[5]);
+            triangulo(8,54,64,17,"#8a6a4a",true);
+            linha(10,44,70,38,pal[4],1.6); linha(10,48,70,42,pal[4],1.2);
+            for(var b=0;b<9;b++) linha(13+b*6.6,43.6-b*0.66,13+b*6.6,48-b*0.66,pal[4],1.2);
+            figura(18,36,0.8,pal[4],pal[4],pal[4],false);
+            figura(25,35,0.8,pal[4],pal[4],pal[4],false);
+            elipse(42,27,5,6.4,pal[3]);
+            elipse(40.4,25,1.1,1.7,pal[4]); elipse(43.6,25,1.1,1.7,pal[4]);
+            elipse(42,30.4,1.5,2.2,pal[4]);
+            circulo(36.6,28,2,pal[3]); circulo(47.4,28,2,pal[3]);
+            triangulo(35,54,14,21,pal[4],false);
+          },
+          pontilhismo:function(){
+            ceuEChao(26);
+            r(52,26,20,28,pal[2]);
+            for(var i=0;i<5;i++) arvore(6+i*12,24,1.15,pal[0]);
+            var cores=["#e8e2d4","#c0392b","#3a5a8a","#e8b4c4","#4a3a5e"];
+            for(var f=0;f<7;f++){
+              var x=8+f*8.6, y=32+(f%2)*6;
+              figura(x,y,0.9,cores[f%cores.length],"#f0d0ae","#4a3421",f%2===0);
+              if(f%2===0){ triangulo(x-4.6,y-8,9.2,4.4,cores[(f+2)%cores.length],false); linha(x,y-4,x+2,y+3,pal[4]); }
+            }
+            elipse(62,44,4,1.8,pal[5]);
+            salpicos(1100,["#ffffff","#f2e8a8","#a8c47a","#7db8d8","#e8a8c4"],0,0,71,53);
+          },
+          montanha:function(){
+            ceuEChao(36); nuvens(4,pal[5]);
+            triangulo(16,36,42,26,"#7d8ab8",false);
+            triangulo(30,18,14,8,pal[5],false);
+            for(var i=0;i<26;i++) linha(entre(20,52),entre(16,34),entre(24,56),entre(18,36),escolhe(["#9aa8cc","#6a7aa8","#b8a8cc"]));
+            for(var c=0;c<9;c++) r(entre(0,62),entre(38,50),entre(6,12),3,escolhe([pal[3],pal[1],"#a8c47a","#e8d8a8"]));
+            for(var a=0;a<6;a++) arvore(6+a*12,44,0.75,pal[4]);
+            r(58,40,7,5,pal[5]); triangulo(57,36.6,9,3.6,"#b86a42",false);
+          },
+          vermelho:function(){
+            r(0,0,LARG,ALT,pal[0]); r(0,0,LARG,12,"#e8d8a8");
+            linha(44,54,58,8,pal[4],3);
+            salpicos(90,["#d96a3a",pal[1]],0,14,71,53);
+            [10,18,26].forEach(function(x,k){
+              figura(x,28+k*3,1.05,pal[4],"#e8c39a",pal[5],true);
+              elipse(x,24.4+k*3,3,2,pal[5]);
+            });
+            figura(54,30,0.95,"#e8c39a","#e8c39a","#d8c9a3",false);
+            figura(62,28,0.95,pal[5],"#f0d0ae","#c98a3a",true);
+            elipse(66,24,4.4,2.2,pal[5]);
+          },
+          beijo:function(){
+            r(0,0,LARG,ALT,pal[0]);
+            for(var i=0;i<70;i++){
+              var x=entre(0,68), y=entre(0,40);
+              if(i%2) r(x,y,3,3,escolhe([pal[1],pal[3],"#8a6a1a"]));
+              else circulo(x,y,1.8,escolhe([pal[5],pal[1]]));
+            }
+            r(0,44,LARG,10,pal[2]); salpicos(120,["#e87a9a","#ffffff","#c0392b","#7d5a8a"],0,44,71,53);
+            elipse(31,20,4.6,5.6,"#e8b48a"); elipse(41,21,4.2,5.2,"#f0d0ae");
+            elipse(31,15,5,3,pal[4]); elipse(41,16,4.6,3.4,"#7a4a2c");
+            salpicos(16,["#e87a9a",pal[5]],37,12,46,18);
+            triangulo(18,48,20,26,"#8a6a1a",false);
+            for(var q=0;q<12;q++) r(entre(23,33),entre(28,44),2.6,2.6,escolhe([pal[4],pal[5],pal[3]]));
+            triangulo(36,48,18,24,"#c9a227",false);
+            for(var c=0;c<12;c++) circulo(entre(40,50),entre(28,44),1.7,escolhe(["#e87a9a",pal[5],"#7d5a8a"]));
+            linha(35,27,44,32,"#e8b48a",2.6);
+          },
+          mondrian:function(){
+            r(0,0,LARG,ALT,"#f4f1e8");
+            r(46,0,26,30,"#c0392b");
+            r(0,40,14,14,"#2a4a9e");
+            r(58,42,14,12,"#f2c53a");
+            r(14,0,3,54,"#16181c"); r(43,0,3,54,"#16181c"); r(55,30,3,24,"#16181c");
+            r(0,27,72,3,"#16181c"); r(0,40,58,3,"#16181c"); r(14,12,29,3,"#16181c");
+          },
+          relogios:function(){
+            ceuEChao(34); nuvens(3,pal[5]);
+            triangulo(0,34,22,24,pal[1],false);
+            r(0,34,LARG,20,pal[2]);
+            linha(20,30,52,24,pal[4],2); linha(30,27.6,26,20,pal[4],1.4);
+            function relogioMole(x,y,cor){
+              elipse(x,y,7,3,cor); elipse(x-4,y+3,3,4.4,cor);
+              linha(x,y,x+3,y-1.4,pal[4],1.2); linha(x,y,x-1,y-2,pal[4],1.2);
+              circulo(x,y,0.9,pal[4]);
+            }
+            relogioMole(38,26,"#d8e2ea");
+            relogioMole(18,40,"#c9a86a");
+            elipse(56,44,8,3,"#d8e2ea"); linha(56,44,60,42.6,pal[4],1.2); linha(56,44,54,41.8,pal[4],1.2);
+            elipse(48,38,6,2.6,pal[1]);
+            salpicos(26,[pal[4]],12,42,26,50);
+          },
+          guernica:function(){
+            r(0,0,LARG,ALT,pal[0]);
+            for(var i=0;i<16;i++) triangulo(entre(0,60),entre(0,42),entre(8,18),entre(6,14),escolhe([pal[1],pal[2],pal[3]]),i%2===0);
+            circulo(36,9,4,pal[3]); circulo(36,9,1.8,pal[4]);
+            for(var a=0;a<8;a++) linha(36,9,36+Math.cos(a)*8,9+Math.sin(a)*8,pal[4]);
+            elipse(13,22,7,5,pal[4]); elipse(8,18,3.4,3,pal[3]);
+            linha(5,15,2,11,pal[4],1.6); linha(11,15,13,11,pal[4],1.6);
+            px(7,18,pal[4]);
+            elipse(40,26,8,5.4,pal[3]); elipse(47,20,4,3.4,pal[3]);
+            triangulo(43,26,3,5,pal[4],true); px(48,19,pal[4]);
+            linha(34,31,32,44,pal[4],2); linha(46,31,48,44,pal[4],2);
+            elipse(62,24,3,3.6,pal[3]); linha(62,28,56,18,pal[4],2); linha(62,28,68,18,pal[4],2);
+            triangulo(57,50,10,18,pal[2],false);
+            salpicos(70,[pal[4],pal[1]],0,44,71,53);
+          },
+          abstrato:function(){
+            r(0,0,LARG,ALT,pal[0]);
+            circulo(50,16,10,pal[3]); circulo(50,16,7,"#2a4a9e"); circulo(50,16,3.6,pal[5]);
+            triangulo(8,34,18,16,"#f2c53a",false);
+            triangulo(30,44,14,12,"#3f7d5a",true);
+            for(var i=0;i<6;i++) linha(6+i*4,50,26+i*6,8,pal[4],1);
+            for(var g=0;g<4;g++){ r(58,34+g*5,12,1.4,pal[4]); r(58+g*4,34,1.4,17,pal[4]); }
+            circulo(18,14,4,"#7d5a8a"); circulo(30,24,2.4,pal[3]);
+            r(8,44,8,6,"#c0392b"); r(62,6,6,6,"#f2c53a");
+            salpicos(40,[pal[4],pal[3]],0,0,71,53);
+          },
+          frida:function(){
+            r(0,0,LARG,ALT,pal[0]);
+            for(var i=0;i<40;i++) elipse(entre(0,72),entre(0,54),entre(3,7),1.6,escolhe([pal[1],pal[2],"#7da35e"]));
+            elipse(36,24,10,13,pal[4]);
+            elipse(36,25,7.4,9.4,pal[5]);
+            r(28.6,12,14.8,4,pal[4]);
+            salpicos(22,["#e87a9a","#c0392b","#f2c53a",pal[5]],27,9,46,15);
+            linha(30.6,22.6,41.4,22.6,pal[4],1.6);
+            px(33,24.4,pal[4]); px(39,24.4,pal[4]);
+            linha(36,25,35.4,28,"#c98f5f");
+            linha(33.6,30.6,38.4,30.6,"#b83a3a",1.4);
+            r(33.4,34,5.2,3.4,pal[5]);
+            for(var e=0;e<9;e++) px(29+e*1.8,38+Math.sin(e/8*Math.PI)*2.4,"#3f6b4a");
+            circulo(36,41,1.6,"#3a7d8a");
+            triangulo(22,54,28,16,"#e8e2d4",false);
+            elipse(51,36,3.6,4.4,"#8a6a4a"); circulo(51,31,2.6,"#a87d5a");
+            elipse(20,34,3,3.8,"#2c2620"); circulo(20,29.6,2.2,"#2c2620");
+          },
+          abaporu:function(){
+            ceuEChao(38);
+            circulo(58,11,6,"#f2c53a"); circulo(58,11,8,"rgba(242,197,58,0.35)");
+            r(10,16,3.4,24,"#4a8a4a"); r(5,22,3,10,"#4a8a4a"); r(15,19,3,12,"#4a8a4a");
+            salpicos(24,[pal[5]],9,15,16,40);
+            elipse(30,30,7,9,"#e8c39a");
+            elipse(30,19,3,3.6,"#e8c39a"); elipse(30,16.6,3.2,1.8,pal[4]);
+            linha(24,28,16,40,"#e8c39a",3); linha(36,28,42,38,"#e8c39a",3);
+            elipse(46,46,13,5.4,"#e8c39a");
+            for(var d=0;d<5;d++) circulo(55+d*1.4,42.6-d*0.4,1.7,"#e8c39a");
+            linha(34,38,44,44,"#e8c39a",4);
+            salpicos(60,[pal[3],pal[2]],0,40,71,53);
+          },
+          boba:function(){
+            r(0,0,LARG,ALT,pal[0]);
+            for(var i=0;i<12;i++) r(entre(0,60),entre(0,44),entre(6,14),entre(5,10),escolhe([pal[1],pal[2],"#e8c9a0"]));
+            r(24,18,4,30,pal[4]); r(24,18,24,4,pal[4]);
+            elipse(38,16,5,6,pal[5]); elipse(38,11.4,5.4,3,pal[4]);
+            px(36,16,pal[4]); px(40,16,pal[4]); linha(36.4,20,39.6,20,"#b83a3a",1.2);
+            triangulo(26,50,24,28,pal[3],false);
+            triangulo(30,50,16,20,pal[2],false);
+            linha(32,28,24,40,pal[5],2.4); linha(44,28,50,38,pal[5],2.4);
+            salpicos(50,[pal[5],pal[1]],0,0,71,53);
+          },
+          cincoMocas:function(){
+            r(0,0,LARG,ALT,pal[0]); r(0,40,LARG,14,pal[2]);
+            r(4,6,14,20,pal[1]); r(54,6,14,20,pal[1]);
+            var vestidos=["#c0392b","#3a7d8a","#e8b43a","#7d5a8a","#e87a9a"];
+            var peles=["#f0d0ae","#c98a5a","#8a5a3a","#e8c39a","#a86f42"];
+            for(var f=0;f<5;f++)
+              figura(11+f*12.6,22+(f%2)*2,1.12,vestidos[f],peles[f],"#2c2118",true);
+            r(0,42,LARG,2,pal[4]);
+            for(var g=0;g<18;g++) r(2+g*4,42,1.4,10,pal[4]);
+          },
+          cafe:function(){
+            ceuEChao(30); nuvens(3,pal[5]);
+            triangulo(0,32,34,16,pal[1],false); triangulo(38,32,34,14,pal[0],false);
+            for(var i=0;i<6;i++) linha(0,38+i*3,72,34+i*3,"rgba(90,58,34,0.5)");
+            [16,32,48].forEach(function(x,k){
+              var y=34+k*3;
+              elipse(x,y,2.6,3,"#8a5a3a"); elipse(x,y-2.4,2.8,1.6,pal[4]);
+              r(x-3,y+2.6,6,7,"#e8e2d4");
+              elipse(x+5,y+3,4.4,5.4,"#c9a86a");
+              linha(x-1.6,y+9.6,x-2.6,y+16,"#5a4632",2.2); linha(x+1.6,y+9.6,x+3,y+16,"#5a4632",2.2);
+            });
+            elipse(62,48,7,3.4,"#c9a86a"); elipse(62,44.6,6,3,"#b8945a");
+            salpicos(70,["#c0392b","#7da35e"],0,32,71,53);
+          },
+          bandeirinhas:function(){
+            r(0,0,LARG,ALT,pal[0]);
+            salpicos(60,[pal[5]],0,0,71,20);
+            var cores=["#e87a9a","#f2c53a","#5a8ab8","#7da35e","#e87a3a","#f4f1e8"];
+            for(var fileira=0;fileira<4;fileira++){
+              var yBase=8+fileira*11;
+              for(var x=0;x<LARG;x++){
+                var curva=Math.sin(x/LARG*Math.PI)*4;
+                px(x,yBase+curva,pal[5]);
+                if(x%8===2) triangulo(x,yBase+curva+0.6,6,6.4,cores[(Math.floor(x/8)+fileira)%cores.length],true);
+              }
+            }
+            r(8,46,12,8,pal[1]); triangulo(6.6,42.4,14.8,4,pal[3],false);
+            r(52,46,12,8,pal[1]); triangulo(50.6,42.4,14.8,4,pal[3],false);
+            circulo(36,48,2.4,"#f2c53a"); salpicos(16,["#e87a3a","#f2c53a"],32,42,40,52);
+          },
+          navio:function(){
+            ceuEChao(40); nuvens(4,pal[5]);
+            linha(36,6,36,34,pal[4],1.8);
+            triangulo(36,8,13,10,pal[5],false); triangulo(23,10,13,9,pal[5],false);
+            r(8,34,56,7,"#5a4632"); triangulo(4,41,64,8,"#4a3826",true);
+            for(var f=0;f<16;f++){
+              var x=11+f*3.4, y=29+(f%2)*2.4;
+              circulo(x,y,1.7,escolhe(["#e8c39a","#c98a5a","#8a5a3a"]));
+              r(x-1.5,y+1.6,3,4,escolhe([pal[1],pal[2],"#7a6a5a","#5a6a72"]));
+            }
+            for(var i=0;i<26;i++) linha(entre(0,58),entre(44,52),entre(8,72),entre(44,52),pal[5]);
+          },
+          onda:function(){
+            r(0,0,LARG,ALT,pal[2]); nuvens(3,pal[5]);
+            triangulo(40,32,22,16,"#3a5a7d",false);
+            triangulo(47.4,21,7.2,5,pal[5],false);
+            r(0,36,LARG,18,pal[0]);
+            elipse(22,26,19,17,pal[1]);
+            elipse(27,29,13,11,pal[0]);
+            elipse(31,31,8.4,6.8,pal[2]);
+            for(var a=0;a<14;a++){
+              var ang=Math.PI*(0.95+a*0.085);
+              var gx=22+Math.cos(ang)*19, gy=26+Math.sin(ang)*17;
+              circulo(gx,gy,2.6,pal[5]); circulo(gx-2.4,gy+2.2,1.8,pal[5]);
+            }
+            salpicos(70,[pal[5]],0,2,44,30);
+            triangulo(46,42,18,4,"#8a6a4a",true);
+            for(var f=0;f<5;f++) circulo(49+f*3.4,41,1.3,pal[4]);
+            for(var i=0;i<22;i++) linha(entre(34,60),entre(44,52),entre(42,72),entre(44,52),pal[5]);
+          },
+          fuji:function(){
+            ceuEChao(42); nuvens(4,pal[5]);
+            triangulo(10,42,52,34,pal[3],false);
+            triangulo(28,15,16,9,pal[5],false);
+            for(var i=0;i<20;i++) linha(entre(18,50),entre(18,40),entre(24,56),entre(20,42),"rgba(90,47,34,0.45)");
+            elipse(14,30,11,2,pal[5]); elipse(58,24,12,2,pal[5]);
+            for(var a=0;a<6;a++) arvore(4+a*13,46,0.85,pal[2]);
+          },
+          chuvaPonte:function(){
+            r(0,0,LARG,ALT,pal[0]); r(0,38,LARG,16,pal[2]);
+            r(0,30,20,9,pal[1]); r(54,28,18,11,pal[1]);
+            for(var x=6;x<67;x++){
+              var y=34-Math.sin((x-6)/60*Math.PI)*11;
+              r(x,y,1.6,2.4,"#8a6a4a"); px(x,y-2.4,pal[4]);
+            }
+            [18,30,42,54].forEach(function(x){
+              var y=34-Math.sin((x-6)/60*Math.PI)*11;
+              figura(x,y-7,0.72,escolhe(["#3a4a6e","#7a3a2c","#4a5a3a"]),"#e8c39a",pal[4],false);
+              triangulo(x-4.6,y-13,9.2,3.6,escolhe([pal[3],"#c9b458","#7d5a8a"]),false);
+            });
+            for(var i=0;i<130;i++){
+              var rx=entre(0,70), ry=entre(0,48);
+              linha(rx,ry,rx-1.6,ry+3.4,"rgba(240,246,250,0.75)");
+            }
+            triangulo(24,46,16,3.4,pal[4],true);
+          },
+          ameixeira:function(){
+            r(0,0,LARG,ALT,pal[0]); r(0,34,LARG,20,pal[2]);
+            elipse(52,20,16,9,pal[1]);
+            r(40,38,28,2,"#7da8a0");
+            for(var i=0;i<16;i++) linha(entre(36,60),entre(41,52),entre(44,72),entre(41,52),pal[5]);
+            linha(-2,50,40,6,pal[4],4.4);
+            linha(14,32,4,16,pal[4],2.4); linha(26,20,34,6,pal[4],2.2);
+            for(var f=0;f<26;f++){
+              var t=acaso();
+              var x=-2+t*42+entre(-4,4), y=50-t*44+entre(-4,4);
+              circulo(x,y,entre(1.6,2.8),escolhe([pal[3],"#f2c4d4",pal[5]]));
+              px(x,y,"#c0392b");
+            }
+            figura(58,40,0.7,"#3a4a6e","#e8c39a",pal[4],false);
+            figura(63,41,0.7,"#c0392b","#e8c39a",pal[4],true);
+          },
+          iris:function(){
+            r(0,0,LARG,ALT,pal[0]);
+            for(var p=0;p<6;p++) r(p*12,0,1.2,ALT,pal[2]);
+            salpicos(80,[pal[1],pal[5]],0,0,71,53);
+            for(var i=0;i<15;i++){
+              var x=4+i*4.8;
+              linha(x,54,x+entre(-7,7),entre(22,38),pal[4],1.8);
+            }
+            [[12,26],[26,18],[40,28],[54,16],[64,30],[33,36]].forEach(function(f){
+              elipse(f[0]-2.4,f[1],2.4,3.6,pal[3]);
+              elipse(f[0]+2.4,f[1],2.4,3.6,"#7d6ab8");
+              elipse(f[0],f[1]-2.6,2,3,"#4a3a8a");
+              px(f[0],f[1]-1,"#f2c53a");
+            });
+          },
+          kabuki:function(){
+            r(0,0,LARG,ALT,pal[0]);
+            salpicos(160,[pal[1],pal[2]],0,0,71,53);
+            triangulo(18,54,36,26,pal[3],false);
+            for(var i=0;i<16;i++) circulo(entre(26,46),entre(34,52),1.5,pal[5]);
+            elipse(36,22,8,10,pal[5]);
+            elipse(36,13,8.4,3.6,pal[4]); r(34.6,6,2.8,5,pal[4]);
+            linha(30,19,34,20.4,pal[4],1.8); linha(42,19,38,20.4,pal[4],1.8);
+            elipse(32.4,22.6,1.4,1,pal[4]); elipse(39.6,22.6,1.4,1,pal[4]);
+            linha(36,23,35.2,27,"#c98f5f");
+            linha(33.4,29.6,38.6,29.6,"#8a2f2f",1.6);
+            elipse(56,34,4.4,3.6,pal[5]);
+            for(var d=0;d<4;d++) linha(58,31+d*2,64,28.4+d*2.6,pal[5],1.8);
+            linha(24,34,15,26,pal[3],4);
+          }
+        };
+
+        (cenas[obra.tipo] || cenas.retrato)();
+        salpicos(90,["rgba(255,255,255,0.10)","rgba(0,0,0,0.08)"],0,0,71,53);
+      }
+
+      /* ============================================================
+         Montagem do museu: salas, filtros, busca e detalhe
+         ============================================================ */
+      var museu = document.getElementById("museu");
+      var filtros = document.getElementById("filtros");
+      var busca = document.getElementById("busca");
+      var contagem = document.getElementById("contagem");
+      var vazio = document.getElementById("vazio");
+      var salaAtiva = "Todas";
+
+      function semAcentos(texto){
+        return texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+      }
+
+      ["Todas"].concat(SALAS.map(function(s){ return s.nome; })).forEach(function(nome){
+        var chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "chip";
+        chip.textContent = nome;
+        chip.setAttribute("aria-pressed", nome === salaAtiva ? "true" : "false");
+        chip.addEventListener("click", function(){
+          salaAtiva = nome;
+          filtros.querySelectorAll(".chip").forEach(function(c){
+            c.setAttribute("aria-pressed", c.textContent === nome ? "true" : "false");
+          });
+          mostrar();
+        });
+        filtros.appendChild(chip);
       });
-      carregarDesenho({ tamanho: dados.tamanho, pixels: pixels }, dados.nome || "projeto");
-    } catch (e) {
-      avisar("Esse arquivo não é um projeto válido do editor.");
-    }
-  });
-});
 
-// ---------- Atalhos de teclado ----------
-document.addEventListener("keydown", function (evento) {
-  var alvo = evento.target;
-  if (alvo && (alvo.tagName === "INPUT" || alvo.tagName === "SELECT" || alvo.tagName === "TEXTAREA")) return;
-  if ((evento.ctrlKey || evento.metaKey) && evento.key.toLowerCase() === "z") {
-    evento.preventDefault();
-    if (evento.shiftKey) refazer(); else desfazer();
-    return;
-  }
-  if ((evento.ctrlKey || evento.metaKey) && evento.key.toLowerCase() === "y") {
-    evento.preventDefault(); refazer(); return;
-  }
-  var atalhos = { b: "lapis", e: "borracha", g: "balde", i: "conta-gotas",
-                  l: "linha", r: "retangulo", c: "circulo" };
-  var ferramenta = atalhos[evento.key.toLowerCase()];
-  if (ferramenta) escolherFerramenta(ferramenta);
-});
+      function mostrar(){
+        var termo = semAcentos(busca.value.trim());
+        museu.innerHTML = "";
+        var total = 0;
 
-// ---------- Começo: rascunho salvo ou exemplo do coração ----------
-(function iniciar() {
-  desenharAbasPaleta();
-  desenharPaleta();
-  desenharRecentes();
-  desenharExemplos();
-  desenharProjetos();
-  aplicarZoom(640);
+        SALAS.forEach(function(sala){
+          if(salaAtiva !== "Todas" && salaAtiva !== sala.nome) return;
+          var obrasDaSala = OBRAS.map(function(obra,i){ return {obra:obra,i:i}; })
+            .filter(function(item){
+              if(item.obra.sala !== sala.nome) return false;
+              if(!termo) return true;
+              return semAcentos(item.obra.t+" "+item.obra.a+" "+item.obra.sala).indexOf(termo) !== -1;
+            });
+          if(!obrasDaSala.length) return;
+          total += obrasDaSala.length;
 
-  var rascunho = null;
-  try { rascunho = JSON.parse(lerLocal(CHAVE_RASCUNHO) || "null"); } catch (e) { rascunho = null; }
-  if (rascunho && Array.isArray(rascunho.pixels) &&
-      rascunho.pixels.length === rascunho.tamanho * rascunho.tamanho) {
-    estado.tamanho = rascunho.tamanho;
-    estado.pixels = rascunho.pixels;
-    el("tamanhoGrade").value = String(rascunho.tamanho);
-    if (rascunho.nome) el("nomeDesenho").value = rascunho.nome;
-    if (Array.isArray(rascunho.recentes)) { estado.recentes = rascunho.recentes; desenharRecentes(); }
-    if (rascunho.cor) escolherCor(rascunho.cor);
-  } else {
-    var coracao = exemploCoracao();
-    estado.tamanho = coracao.tamanho;
-    estado.pixels = coracao.pixels;
-    el("nomeDesenho").value = "coracao";
-  }
-  escolherCor(estado.cor);
-  desenharTela();
-  // Se o aparelho trocar entre claro/escuro, redesenha o xadrez.
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", desenharTela);
-})();
+          var secao = document.createElement("section");
+          secao.className = "sala";
+          var cabeca = document.createElement("div");
+          cabeca.className = "sala-cabeca";
+          var h2 = document.createElement("h2"); h2.textContent = "Sala " + sala.nome;
+          var desc = document.createElement("p"); desc.textContent = sala.desc;
+          cabeca.appendChild(h2); cabeca.appendChild(desc);
+          secao.appendChild(cabeca);
+
+          var parede = document.createElement("div");
+          parede.className = "parede";
+          obrasDaSala.forEach(function(item){
+            var obra = item.obra;
+            var botao = document.createElement("button");
+            botao.type = "button";
+            botao.className = "obra";
+            botao.setAttribute("aria-label", "Ver detalhes de " + obra.t + ", de " + obra.a);
+            var moldura = document.createElement("div");
+            moldura.className = "moldura";
+            var canvas = document.createElement("canvas");
+            canvas.width = LARG; canvas.height = ALT;
+            canvas.setAttribute("role","img");
+            canvas.setAttribute("aria-label","Recriação em pixel art de " + obra.t);
+            moldura.appendChild(canvas);
+            var placa = document.createElement("div");
+            placa.className = "placa";
+            var titulo = document.createElement("strong"); titulo.textContent = obra.t;
+            var autor = document.createElement("span"); autor.textContent = obra.a + " · " + obra.ano;
+            placa.appendChild(titulo); placa.appendChild(autor);
+            botao.appendChild(moldura); botao.appendChild(placa);
+            botao.addEventListener("click", function(){ abrirDetalhe(item.i); });
+            parede.appendChild(botao);
+            pintarObra(canvas, obra, item.i);
+          });
+          secao.appendChild(parede);
+          museu.appendChild(secao);
+        });
+
+        vazio.hidden = total > 0;
+        contagem.textContent = total === OBRAS.length
+          ? "A mostrar as " + total + " obras do museu. Toca numa obra para conhecer a história dela."
+          : "A mostrar " + total + (total === 1 ? " obra." : " obras.");
+      }
+
+      var veu = document.getElementById("veu");
+      var ultimoFoco = null;
+      function abrirDetalhe(indice){
+        var obra = OBRAS[indice];
+        ultimoFoco = document.activeElement;
+        document.getElementById("detTitulo").textContent = obra.t;
+        document.getElementById("detAutor").textContent = obra.a;
+        document.getElementById("detAno").textContent = obra.ano;
+        document.getElementById("detSala").textContent = obra.sala;
+        document.getElementById("detTecnica").textContent = obra.tec;
+        document.getElementById("detHistoria").textContent = obra.h;
+        document.getElementById("detCuriosidade").textContent = obra.c;
+        var canvas = document.getElementById("detCanvas");
+        canvas.setAttribute("aria-label","Recriação em pixel art de " + obra.t + ", de " + obra.a);
+        pintarObra(canvas, obra, indice);
+        veu.classList.add("aberto");
+        document.body.style.overflow = "hidden";
+        veu.scrollTop = 0;
+        document.getElementById("fechar").focus();
+      }
+      function fecharDetalhe(){
+        veu.classList.remove("aberto");
+        document.body.style.overflow = "";
+        if(ultimoFoco) ultimoFoco.focus();
+      }
+      document.getElementById("fechar").addEventListener("click", fecharDetalhe);
+      veu.addEventListener("click", function(evento){ if(evento.target === veu) fecharDetalhe(); });
+      document.addEventListener("keydown", function(evento){
+        if(evento.key === "Escape" && veu.classList.contains("aberto")) fecharDetalhe();
+      });
+
+      busca.addEventListener("input", mostrar);
+      document.getElementById("surpresa").addEventListener("click", function(){
+        abrirDetalhe(Math.floor(Math.random() * OBRAS.length));
+      });
+
+      var indiceHero = OBRAS.findIndex(function(o){ return o.t === "A Noite Estrelada"; });
+      pintarObra(document.getElementById("heroCanvas"), OBRAS[indiceHero], indiceHero);
+
+      mostrar();
 </script>
-</body>
+  </body>
 </html>
