@@ -1,0 +1,60 @@
+name: 🎨 Enviar minha arte para o museu
+description: Proponha a sua pixel art para a Sala da Comunidade do Space Art
+title: "[Arte] "
+labels: ["arte da comunidade"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Que bom que você quer expor no Space Art! 🎨
+
+        **Antes de enviar:** desenhe no Editor de Pixel Art, baixe o **PNG**
+        do seu desenho e **anexe o arquivo PNG** nesta issue (arraste a
+        imagem para a caixa de comentário ou use o clipe de anexo).
+
+        **Propor é livre, entrar é avaliado.** Só entra arte feita por você,
+        sem dado pessoal, sem ofensa e sem cópia de outra pessoa ou de
+        marca/empresa. Regras completas no CONTRIBUTING.md.
+  - type: input
+    id: titulo
+    attributes:
+      label: Nome da obra
+      description: Como a sua arte se chama?
+      placeholder: "Ex.: Foguete Roxo"
+    validations:
+      required: true
+  - type: input
+    id: autor
+    attributes:
+      label: Seu apelido de autor
+      description: "É o nome que vai aparecer na plaquinha do museu. Use um apelido — nunca nome completo, escola ou outro dado pessoal."
+      placeholder: "Ex.: PixelNinja07"
+    validations:
+      required: true
+  - type: textarea
+    id: descricao
+    attributes:
+      label: Sobre a obra
+      description: Uma ou duas frases contando o que você desenhou e por quê.
+      placeholder: "Ex.: Um foguete roxo voando entre as estrelas, porque eu adoro o espaço."
+    validations:
+      required: true
+  - type: textarea
+    id: arquivo
+    attributes:
+      label: Arquivo PNG da arte
+      description: Anexe aqui o PNG baixado do editor (arraste a imagem para esta caixa).
+      placeholder: Arraste o arquivo PNG para cá…
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmacoes
+    attributes:
+      label: Confirmações
+      options:
+        - label: Esta arte foi feita por mim.
+          required: true
+        - label: Aceito que a arte seja mostrada na Sala da Comunidade sob a licença CC BY 4.0 (a arte continua minha; as pessoas podem compartilhar com o meu crédito).
+          required: true
+        - label: A arte não tem dado pessoal (nome completo, escola, endereço, telefone, foto) nem conteúdo ofensivo, e não é cópia de outra pessoa nem de marca/empresa.
+          required: true

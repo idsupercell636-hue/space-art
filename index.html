@@ -163,6 +163,18 @@
       }
       .placa strong{display:block;font-family:Georgia,serif;font-size:1.02rem;line-height:1.25}
       .placa span{font-size:.86rem;color:var(--tinta-suave)}
+      .moldura img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;image-rendering:pixelated;background:#20242a;box-shadow:inset 0 0 0 3px rgba(40,28,4,.7)}
+      .convite{grid-column:1/-1;text-align:center;border:2px dashed var(--dourado);border-radius:18px;padding:2.2rem 1.2rem;background:var(--painel)}
+      .convite h3{margin:.2rem 0 .5rem;font-size:1.5rem}
+      .convite p{color:var(--tinta-suave);line-height:1.6;max-width:32rem;margin:0 auto 1.2rem}
+      .convite .acoes{display:flex;flex-wrap:wrap;gap:.7rem;justify-content:center}
+      .convite .btn-editor{flex:0 1 17rem;min-height:3.6rem}
+      .passos{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;text-align:left;margin:1.4rem 0}
+      .passo{border:1.5px solid var(--linha);border-radius:14px;padding:1rem;background:color-mix(in srgb,var(--dourado-2) 8%,transparent)}
+      .passo strong{display:flex;align-items:center;gap:.5rem;margin-bottom:.4rem}
+      .passo .num{display:inline-flex;align-items:center;justify-content:center;width:1.7rem;height:1.7rem;border-radius:50%;background:var(--dourado);color:#1d1602;font-weight:900;flex:none}
+      .passo p{margin:0;font-size:.95rem}
+      .regras{color:var(--tinta-suave);line-height:1.6;max-width:38rem;margin:0 auto 1.4rem}
       .vazio{text-align:center;padding:3rem 1rem;color:var(--tinta-suave);font-size:1.05rem}
 
       /* ===== Detalhe da obra (janela sobre a parede) ===== */
@@ -264,7 +276,7 @@
           </div>
           <div class="numeros" aria-label="Números do museu">
             <div><strong>42</strong><span>obras clássicas</span></div>
-            <div><strong>7</strong><span>salas por época</span></div>
+            <div><strong>7 + 1</strong><span>salas clássicas + a da Comunidade</span></div>
             <div><strong>500+</strong><span>anos de história</span></div>
           </div>
         </div>
@@ -291,6 +303,23 @@
       <div id="museu"></div>
       <p class="vazio" id="vazio" hidden>Nenhuma obra encontrada com essa procura. Tenta outro nome ou limpa o filtro.</p>
 
+      <!-- Exponha a sua arte na Sala da Comunidade -->
+      <section class="criar" id="expor">
+        <h2>Exponha a sua arte no museu</h2>
+        <p>O Space Art é de código aberto e a <strong>Sala da Comunidade</strong> é a parede dos visitantes: você cria uma pixel art, envia, e ela pode entrar no museu ao lado dos clássicos.</p>
+        <div class="passos">
+          <div class="passo"><strong><span class="num">1</span> Desenha</strong><p>Abre o Editor de Pixel Art e cria a tua obra, do teu jeito.</p></div>
+          <div class="passo"><strong><span class="num">2</span> Baixa o PNG</strong><p>No editor, toca em <em>Baixar PNG</em> e guarda a imagem no aparelho.</p></div>
+          <div class="passo"><strong><span class="num">3</span> Envia</strong><p>Abre o envio no GitHub, preenche o nome da obra e o teu apelido, e anexa o PNG.</p></div>
+          <div class="passo"><strong><span class="num">4</span> Entra no museu</strong><p>O dono do museu avalia e, se estiver tudo certo, a tua arte aparece na Sala da Comunidade com o teu crédito.</p></div>
+        </div>
+        <p class="regras"><strong>Propor é livre, entrar é avaliado.</strong> Só entra arte feita por você: nada de dado pessoal (nome completo, escola, endereço, telefone), nada ofensivo e nada copiado de outra pessoa ou de marca/empresa. Ao enviar, você mantém o direito da sua arte e permite que ela seja mostrada e compartilhada com o seu crédito (licença CC BY 4.0).</p>
+        <div class="acoes">
+          <a class="btn-editor btn-abrir" href="editor.html">Criar minha arte</a>
+          <a class="btn-editor btn-baixar" href="https://github.com/idsupercell636-hue/space-art/issues/new?template=enviar-arte.yml" target="_blank" rel="noopener">Enviar minha arte para o museu</a>
+        </div>
+      </section>
+
       <!-- Chamada final -->
       <section class="criar">
         <h2>Agora é a tua vez de criar</h2>
@@ -309,7 +338,8 @@
 
       <footer>
         Space Art — trazendo a arte para o povo e para os jovens demonstrarem o seu talento.<br />
-        Todas as obras aqui são recriações em pixel art feitas por código, inspiradas nos clássicos originais.
+        Todas as obras clássicas aqui são recriações em pixel art feitas por código, inspiradas nos originais antigos.<br />
+        Código aberto (licença MIT) · Artes da comunidade sob CC BY 4.0, com crédito ao autor · <a href="https://github.com/idsupercell636-hue/space-art" target="_blank" rel="noopener">Ver o projeto no GitHub</a>
       </footer>
     </main>
 
@@ -318,7 +348,7 @@
       <article class="detalhe">
         <button class="fechar" id="fechar" type="button" aria-label="Fechar detalhe da obra">×</button>
         <div class="detalhe-grade">
-          <div class="moldura"><canvas id="detCanvas" width="72" height="54" role="img"></canvas></div>
+          <div class="moldura"><canvas id="detCanvas" width="72" height="54" role="img"></canvas><img id="detImg" alt="" hidden /></div>
           <div>
             <h2 id="detTitulo"></h2>
             <p class="autor" id="detAutor"></p>
@@ -345,6 +375,8 @@
       </article>
     </div>
 
+    <!-- Artes enviadas pela comunidade (lista editável, ver CONTRIBUTING.md) -->
+    <script src="artes-comunidade.js"></script>
     <script>
       "use strict";
       /* ============================================================
@@ -1189,7 +1221,7 @@
         return texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
       }
 
-      ["Todas"].concat(SALAS.map(function(s){ return s.nome; })).forEach(function(nome){
+      ["Todas"].concat(SALAS.map(function(s){ return s.nome; })).concat(["Comunidade"]).forEach(function(nome){
         var chip = document.createElement("button");
         chip.type = "button";
         chip.className = "chip";
@@ -1259,8 +1291,59 @@
           museu.appendChild(secao);
         });
 
-        vazio.hidden = total > 0;
-        contagem.textContent = total === OBRAS.length
+        /* Sala da Comunidade: artes enviadas pelos visitantes */
+        if(salaAtiva === "Todas" || salaAtiva === "Comunidade"){
+          var artes = (window.ARTES_COMUNIDADE || []).filter(function(arte){
+            if(!termo) return true;
+            return semAcentos((arte.titulo||"")+" "+(arte.autor||"")+" comunidade").indexOf(termo) !== -1;
+          });
+          if(artes.length || !termo){
+            total += artes.length;
+            var secaoC = document.createElement("section");
+            secaoC.className = "sala";
+            var cabecaC = document.createElement("div");
+            cabecaC.className = "sala-cabeca";
+            var h2C = document.createElement("h2"); h2C.textContent = "Sala da Comunidade";
+            var descC = document.createElement("p");
+            descC.textContent = "A parede dos visitantes: pixel arts criadas por quem passou pelo museu e enviou a sua obra.";
+            cabecaC.appendChild(h2C); cabecaC.appendChild(descC);
+            secaoC.appendChild(cabecaC);
+            var paredeC = document.createElement("div");
+            paredeC.className = "parede";
+            if(!artes.length){
+              var convite = document.createElement("div");
+              convite.className = "convite";
+              convite.innerHTML = "<h3>Seja o primeiro a expor aqui</h3>" +
+                "<p>Esta parede ainda está vazia, esperando a primeira arte da comunidade. Desenha no editor, baixa o PNG e envia — a tua obra pode ser a primeira da sala.</p>" +
+                '<div class="acoes"><a class="btn-editor btn-abrir" href="editor.html">Criar minha arte</a>' +
+                '<a class="btn-editor btn-baixar" href="https://github.com/idsupercell636-hue/space-art/issues/new?template=enviar-arte.yml" target="_blank" rel="noopener">Enviar minha arte para o museu</a></div>';
+              paredeC.appendChild(convite);
+            }
+            artes.forEach(function(arte){
+              var botao = document.createElement("button");
+              botao.type = "button"; botao.className = "obra";
+              botao.setAttribute("aria-label", "Ver detalhes de " + arte.titulo + ", de " + arte.autor);
+              var moldura = document.createElement("div"); moldura.className = "moldura";
+              var img = document.createElement("img");
+              img.src = arte.imagem; img.alt = "Pixel art " + arte.titulo + ", de " + arte.autor;
+              img.loading = "lazy";
+              moldura.appendChild(img);
+              var placa = document.createElement("div"); placa.className = "placa";
+              var titulo = document.createElement("strong"); titulo.textContent = arte.titulo;
+              var autor = document.createElement("span");
+              autor.textContent = arte.autor + (arte.ano ? " · " + arte.ano : "");
+              placa.appendChild(titulo); placa.appendChild(autor);
+              botao.appendChild(moldura); botao.appendChild(placa);
+              botao.addEventListener("click", function(){ abrirDetalheComunidade(arte); });
+              paredeC.appendChild(botao);
+            });
+            secaoC.appendChild(paredeC);
+            museu.appendChild(secaoC);
+          }
+        }
+
+        vazio.hidden = total > 0 || salaAtiva === "Todas" || salaAtiva === "Comunidade";
+        contagem.textContent = total === OBRAS.length + (window.ARTES_COMUNIDADE || []).length
           ? "A mostrar as " + total + " obras do museu. Toca numa obra para conhecer a história dela."
           : "A mostrar " + total + (total === 1 ? " obra." : " obras.");
       }
@@ -1277,9 +1360,31 @@
         document.getElementById("detTecnica").textContent = obra.tec;
         document.getElementById("detHistoria").textContent = obra.h;
         document.getElementById("detCuriosidade").textContent = obra.c;
+        document.getElementById("detImg").hidden = true;
         var canvas = document.getElementById("detCanvas");
+        canvas.hidden = false;
         canvas.setAttribute("aria-label","Recriação em pixel art de " + obra.t + ", de " + obra.a);
         pintarObra(canvas, obra, indice);
+        veu.classList.add("aberto");
+        document.body.style.overflow = "hidden";
+        veu.scrollTop = 0;
+        document.getElementById("fechar").focus();
+      }
+      function abrirDetalheComunidade(arte){
+        ultimoFoco = document.activeElement;
+        document.getElementById("detTitulo").textContent = arte.titulo;
+        document.getElementById("detAutor").textContent = arte.autor;
+        document.getElementById("detAno").textContent = arte.ano || "—";
+        document.getElementById("detSala").textContent = "Comunidade";
+        document.getElementById("detTecnica").textContent = "Pixel art criada no Editor do Space Art";
+        document.getElementById("detHistoria").textContent = arte.descricao || "Obra enviada por um visitante do museu.";
+        document.getElementById("detCuriosidade").textContent =
+          "Arte da comunidade, mostrada com crédito ao autor sob a licença CC BY 4.0. A próxima pode ser a tua!";
+        document.getElementById("detCanvas").hidden = true;
+        var img = document.getElementById("detImg");
+        img.src = arte.imagem;
+        img.alt = "Pixel art " + arte.titulo + ", de " + arte.autor;
+        img.hidden = false;
         veu.classList.add("aberto");
         document.body.style.overflow = "hidden";
         veu.scrollTop = 0;
